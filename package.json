@@ -1,0 +1,17 @@
+{
+  "name": "kani-watchface",
+  "author": "taea / kani.show",
+  "version": "1.0.0",
+  "keywords": ["pebble-app"],
+  "private": true,
+  "dependencies": {},
+  "pebble": {
+    "displayName": "Kani Watchface",
+    "uuid": "9be16b5c-1c0d-4980-99bf-3ec7ee4cbab7",
+    "sdkVersion": "3",
+    "enableMultiJS": true,
+    "targetPlatforms": ["flint"],
+    "watchapp": { "watchface": true },
+    "resources": { "media": [] }
+  }
+}
