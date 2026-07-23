@@ -154,15 +154,17 @@ static void draw_bubble(GContext *ctx) {
 /* Waterside gradient: dither bands fading up from the black bar */
 static void draw_water(GContext *ctx) {
     graphics_context_set_fill_color(ctx, GColorBlack);
-    for (int y = 135; y < 150; y++) {
+    for (int y = 129; y < 150; y++) {
         for (int x = 0; x < 144; x++) {
             bool on;
             if (y >= 145) {
-                on = ((x + y) & 1) == 0;              /* 50% */
+                on = !(((x & 1) == 0) && ((y & 1) == 0)); /* 75% */
             } else if (y >= 140) {
-                on = ((x & 1) == 0) && ((y & 1) == 0); /* 25% */
+                on = ((x + y) & 1) == 0;                  /* 50% */
+            } else if (y >= 134) {
+                on = ((x & 1) == 0) && ((y & 1) == 0);    /* 25% */
             } else {
-                on = ((x & 3) == 0) && ((y & 1) == 0); /* 12.5% */
+                on = ((x & 3) == 0) && ((y & 1) == 0);    /* 12.5% */
             }
             if (on) {
                 graphics_fill_rect(ctx, GRect(x, y, 1, 1), 0, GCornerNone);
