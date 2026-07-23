@@ -12,6 +12,16 @@
     "enableMultiJS": true,
     "targetPlatforms": ["flint"],
     "watchapp": { "watchface": true },
-    "resources": { "media": [] }
+    "resources": {
+      "media": [
+        {
+          "type": "font",
+          "name": "FONT_DOT_11",
+          "file": "DotGothic16-Regular.ttf",
+          "extended": true,
+          "characterRegex": "[ -~ぁ-ゖァ-ヺー々、。！？…「」・押-押]"
+        }
+      ]
+    }
   }
 }
