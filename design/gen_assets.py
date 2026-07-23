@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Generate src/c/assets.h: LECO bitmap font, mini labels, kani + clawd icon bitmaps."""
+"""Generate src/c/assets.h: Micro5 bitmap font, DSEG7 digit bitmaps, kani + clawd icon."""
 from PIL import Image, ImageFont, ImageDraw
 import os, re
 
 OUT = '/Users/taea/projects/kani-watchface/src/c/assets.h'
-LECO = os.path.expanduser('~/Library/Fonts/LECO_1976-Regular.otf')
+MICRO5 = '/Users/taea/projects/kani-watchface/design/Micro5-Regular.ttf'
+DSEG = '/Users/taea/projects/kani-watchface/resources/DSEG7Classic-Bold.ttf'
 PNG = '/Users/taea/projects/kani-watchface/design/design_2x.png'
 SVG = '/Users/taea/projects/kani-watchface/design/design_raw.svg'
 
@@ -17,12 +18,12 @@ emit('#pragma once')
 emit('#include <stdint.h>')
 emit('')
 
-# ================= LECO 12px bitmap font (cap height 9) =================
-def render_glyph(ch, size, thresh=128):
-    font = ImageFont.truetype(LECO, size)
-    img = Image.new('L', (40, 40), 255)
+# ================= Micro 5 bitmap font (native 5px grid at size 10) =================
+def render_glyph(path, ch, size, thresh=128, pen=(4, 4)):
+    font = ImageFont.truetype(path, size)
+    img = Image.new('L', (80, 80), 255)
     d = ImageDraw.Draw(img)
-    d.text((4, 4), ch, font=font, fill=0)
+    d.text(pen, ch, font=font, fill=0)
     inv = img.point(lambda p: 255 - p)
     bbox = inv.getbbox()
     if not bbox:
@@ -34,28 +35,25 @@ def render_glyph(ch, size, thresh=128):
         for x in range(c.width):
             v = (v << 1) | (1 if c.getpixel((x, y)) < thresh else 0)
         rows.append(v)
-    return c.width, c.height, rows, bbox[1] - 4  # width, height, row bits, y-offset from cap top
+    return c.width, c.height, rows, bbox[1] - pen[1]
 
 CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789%'
-glyphs = {}
-for ch in CHARS:
-    g = render_glyph(ch, 12)
-    assert g, ch
-    glyphs[ch] = g
+glyphs = {ch: render_glyph(MICRO5, ch, 10) for ch in CHARS}
+yoffs = {glyphs[ch][3] for ch in CHARS}
+base_yoff = min(yoffs)
 
-emit('/* LECO 1976 bitmap font, cap height 9px. Rows MSB = leftmost pixel. */')
-emit('typedef struct { uint8_t w; uint8_t h; uint8_t yoff; uint16_t rows[10]; } LecoGlyph;')
+emit('/* Micro 5 font at native 5px grid. Draw at scale 1 (labels) or 2 (top bar). */')
+emit('typedef struct { uint8_t w; uint8_t h; uint8_t yoff; uint8_t rows[6]; } M5Glyph;')
 emit('')
-emit('static const LecoGlyph LECO12[] = {')
-order = []
+emit('static const M5Glyph MICRO5[] = {')
 for ch in CHARS:
     w, h, rows, yoff = glyphs[ch]
-    rs = ', '.join(f'0x{r:04X}' for r in rows[:10])
-    emit(f'    /* {ch} */ {{ {w}, {h}, {yoff}, {{ {rs} }} }},')
-    order.append(ch)
+    assert w <= 8 and h <= 6, (ch, w, h)
+    rs = ', '.join(f'0x{r:02X}' for r in rows)
+    emit(f'    /* {ch} */ {{ {w}, {h}, {yoff - base_yoff}, {{ {rs} }} }},')
 emit('};')
 emit('')
-emit('static int leco12_index(char c) {')
+emit('static int micro5_index(char c) {')
 emit("    if (c >= 'A' && c <= 'Z') return c - 'A';")
 emit("    if (c >= 'a' && c <= 'z') return c - 'a';")
 emit("    if (c >= '0' && c <= '9') return 26 + (c - '0');")
@@ -64,32 +62,58 @@ emit('    return -1;')
 emit('}')
 emit('')
 
-# ================= Mini LECO labels (size 7, cap ~5) rendered as fixed strings ====
-def render_string(s, size, thresh=128, tracking=1):
-    font = ImageFont.truetype(LECO, size)
-    img = Image.new('L', (120, 20), 255)
-    d = ImageDraw.Draw(img)
-    x = 2
-    for ch in s:
-        d.text((x, 2), ch, font=font, fill=0)
-        bbox = d.textbbox((x, 2), ch, font=font)
-        x = bbox[2] + tracking
-    inv = img.point(lambda p: 255 - p)
-    bbox = inv.getbbox()
-    c = img.crop(bbox)
+# ================= Big DSEG7 time digits (~24x39) =================
+size = None
+for s in range(34, 44):
+    g = render_glyph(DSEG, '8', s)
+    if g and 38 <= g[1] <= 40:
+        size = s
+        break
+assert size, 'no DSEG size gives cap height 38..40'
+dfont8 = render_glyph(DSEG, '8', size)
+BW, BH = dfont8[0], dfont8[1]
+# common cell from '8' so all digits share alignment
+font = ImageFont.truetype(DSEG, size)
+img8 = Image.new('L', (80, 80), 255)
+ImageDraw.Draw(img8).text((4, 4), '8', font=font, fill=0)
+cell = img8.point(lambda p: 255 - p).getbbox()
+emit(f'/* Big DSEG7-Bold digits rasterized at font size {size}: {BW}x{BH}. MSB = leftmost. */')
+emit(f'#define BIG_DIGIT_W {BW}')
+emit(f'#define BIG_DIGIT_H {BH}')
+emit('static const uint32_t BIG_DIGITS[10][%d] = {' % BH)
+for ch in '0123456789':
+    img = Image.new('L', (80, 80), 255)
+    ImageDraw.Draw(img).text((4, 4), ch, font=font, fill=0)
+    c = img.crop(cell)
     rows = []
-    for y in range(c.height):
+    for y in range(BH):
         v = 0
-        for xx in range(c.width):
-            v = (v << 1) | (1 if c.getpixel((xx, y)) < thresh else 0)
+        for x in range(BW):
+            v = (v << 1) | (1 if c.getpixel((x, y)) < 128 else 0)
         rows.append(v)
-    return c.width, c.height, rows
-
+    rs = ', '.join(f'0x{r:07X}' for r in rows)
+    emit(f'    /* {ch} */ {{ {rs} }},')
+emit('};')
+# colon: crop own bbox, keep y offset relative to digit cell top
+imgc = Image.new('L', (80, 80), 255)
+ImageDraw.Draw(imgc).text((4, 4), ':', font=font, fill=0)
+cb = imgc.point(lambda p: 255 - p).getbbox()
+cc = imgc.crop(cb)
+crows = []
+for y in range(cc.height):
+    v = 0
+    for x in range(cc.width):
+        v = (v << 1) | (1 if cc.getpixel((x, y)) < 128 else 0)
+    crows.append(v)
+emit(f'#define BIG_COLON_W {cc.width}')
+emit(f'#define BIG_COLON_H {cc.height}')
+emit(f'#define BIG_COLON_YOFF {cb[1] - cell[1]}')
+rs = ', '.join(f'0x{r:02X}' for r in crows)
+emit(f'static const uint32_t BIG_COLON[BIG_COLON_H] = {{ {rs} }};')
+emit('')
 
 # ================= Mini DSEG7 digits (size 10 -> ~8x11) =================
-DSEG = '/Users/taea/projects/kani-watchface/resources/DSEG7Classic-Bold.ttf'
 dfont = ImageFont.truetype(DSEG, 10)
-# common cell from '8'
 img8 = Image.new('L', (30, 30), 255)
 ImageDraw.Draw(img8).text((3, 3), '8', font=dfont, fill=0)
 cell = img8.point(lambda p: 255 - p).getbbox()
@@ -181,9 +205,3 @@ emit('};')
 
 open(OUT, 'w').write('\n'.join(lines) + '\n')
 print(f'wrote {OUT} ({len(lines)} lines)')
-# preview mini labels
-for name, s in [('5H', '5H'), ('WEEK', 'WEEK'), ('FABLE', 'FABLE'), ('%', '%')]:
-    w, h, rows = render_string(s, 7)
-    print(f'{name}: {w}x{h}')
-    for r in rows:
-        print('   ' + ''.join('#' if r & (1 << (w - 1 - i)) else '.' for i in range(w)))
