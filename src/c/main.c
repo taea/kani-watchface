@@ -151,13 +151,29 @@ static void draw_bubble(GContext *ctx) {
     graphics_fill_rect(ctx, GRect(81, 97, 2, 2), 0, GCornerNone);
 }
 
-static void draw_kani(GContext *ctx) {
+/* Waterside gradient: dither bands fading up from the black bar */
+static void draw_water(GContext *ctx) {
     graphics_context_set_fill_color(ctx, GColorBlack);
-    /* ground dashes (behind the feet) */
-    static const int16_t dash_x[] = { 45, 55, 61, 74, 81, 91 };
-    for (unsigned i = 0; i < sizeof(dash_x) / sizeof(dash_x[0]); i++) {
-        graphics_fill_rect(ctx, GRect(dash_x[i], 143, 3, 4), 0, GCornerNone);
+    for (int y = 135; y < 150; y++) {
+        for (int x = 0; x < 144; x++) {
+            bool on;
+            if (y >= 145) {
+                on = ((x + y) & 1) == 0;              /* 50% */
+            } else if (y >= 140) {
+                on = ((x & 1) == 0) && ((y & 1) == 0); /* 25% */
+            } else {
+                on = ((x & 3) == 0) && ((y & 1) == 0); /* 12.5% */
+            }
+            if (on) {
+                graphics_fill_rect(ctx, GRect(x, y, 1, 1), 0, GCornerNone);
+            }
+        }
     }
+}
+
+static void draw_kani(GContext *ctx) {
+    draw_water(ctx);
+    graphics_context_set_fill_color(ctx, GColorBlack);
     draw_rows(ctx, KANI_BITMAP, KANI_ROWS, KANI_COLS, 44, 108, 3);
 }
 
@@ -176,10 +192,12 @@ static void draw_bottom_bar(GContext *ctx) {
     /* Clawd icon */
     graphics_context_set_fill_color(ctx, GColorWhite);
     draw_rows(ctx, CLAWD_ICON, ICON_ROWS, ICON_COLS, ICON_X, ICON_Y, 1);
-    /* usage values (Micro5 @2x), evenly spaced */
+    /* usage values (Micro5 @2x), evenly spaced, with small square dots between */
     draw_usage_value(ctx,  44, s_usage_5h);
     draw_usage_value(ctx,  84, s_usage_week);
     draw_usage_value(ctx, 124, s_usage_fable);
+    graphics_fill_rect(ctx, GRect(63, 158, 2, 2), 0, GCornerNone);
+    graphics_fill_rect(ctx, GRect(103, 158, 2, 2), 0, GCornerNone);
 }
 
 static void bg_draw(Layer *layer, GContext *ctx) {
