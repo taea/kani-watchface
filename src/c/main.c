@@ -91,17 +91,6 @@ static void big_digit_draw(GContext *ctx, int x, int y, int d) {
     }
 }
 
-static void mini_digit_draw(GContext *ctx, int x, int y, int d) {
-    for (int r = 0; r < MINI_DIGIT_H; r++) {
-        uint16_t bits = MINI_DIGITS[d % 10][r];
-        for (int c = 0; c < MINI_DIGIT_W; c++) {
-            if (bits & (1u << (MINI_DIGIT_W - 1 - c))) {
-                graphics_fill_rect(ctx, GRect(x + c, y + r, 1, 1), 0, GCornerNone);
-            }
-        }
-    }
-}
-
 /* ================= Sections ================= */
 
 static void draw_top_bar(GContext *ctx) {
@@ -133,7 +122,9 @@ static void draw_time(GContext *ctx) {
     graphics_context_set_fill_color(ctx, GColorBlack);
     big_digit_draw(ctx,   7, Y, s_hour / 10);
     big_digit_draw(ctx,  39, Y, s_hour % 10);
-    draw_rows(ctx, BIG_COLON, BIG_COLON_H, BIG_COLON_W, 70, Y + BIG_COLON_YOFF, 1);
+    /* colon: two plain squares */
+    graphics_fill_rect(ctx, GRect(70, Y + 10, 5, 5), 0, GCornerNone);
+    graphics_fill_rect(ctx, GRect(70, Y + 25, 5, 5), 0, GCornerNone);
     big_digit_draw(ctx,  79, Y, s_minute / 10);
     big_digit_draw(ctx, 111, Y, s_minute % 10);
 }
@@ -142,22 +133,22 @@ static void draw_bubble(GContext *ctx) {
     graphics_context_set_fill_color(ctx, GColorBlack);
     /* frame */
     graphics_fill_rect(ctx, GRect(10, 70, 123, 2), 0, GCornerNone);   /* top */
-    graphics_fill_rect(ctx, GRect(10, 94, 123, 2), 0, GCornerNone);   /* bottom */
-    graphics_fill_rect(ctx, GRect(6, 74, 2, 18), 0, GCornerNone);     /* left */
-    graphics_fill_rect(ctx, GRect(135, 74, 2, 18), 0, GCornerNone);   /* right */
+    graphics_fill_rect(ctx, GRect(10, 91, 123, 2), 0, GCornerNone);   /* bottom */
+    graphics_fill_rect(ctx, GRect(6, 74, 2, 15), 0, GCornerNone);     /* left */
+    graphics_fill_rect(ctx, GRect(135, 74, 2, 15), 0, GCornerNone);   /* right */
     /* corner steps */
     graphics_fill_rect(ctx, GRect(8, 72, 2, 2), 0, GCornerNone);
     graphics_fill_rect(ctx, GRect(133, 72, 2, 2), 0, GCornerNone);
-    graphics_fill_rect(ctx, GRect(8, 92, 2, 2), 0, GCornerNone);
-    graphics_fill_rect(ctx, GRect(133, 92, 2, 2), 0, GCornerNone);
+    graphics_fill_rect(ctx, GRect(8, 89, 2, 2), 0, GCornerNone);
+    graphics_fill_rect(ctx, GRect(133, 89, 2, 2), 0, GCornerNone);
     /* tail: open a gap in the bottom border, then step down-left */
     graphics_context_set_fill_color(ctx, GColorWhite);
-    graphics_fill_rect(ctx, GRect(81, 93, 4, 3), 0, GCornerNone);
+    graphics_fill_rect(ctx, GRect(81, 90, 4, 3), 0, GCornerNone);
     graphics_context_set_fill_color(ctx, GColorBlack);
-    graphics_fill_rect(ctx, GRect(79, 94, 2, 8), 0, GCornerNone);
-    graphics_fill_rect(ctx, GRect(85, 96, 2, 2), 0, GCornerNone);
-    graphics_fill_rect(ctx, GRect(83, 98, 2, 2), 0, GCornerNone);
-    graphics_fill_rect(ctx, GRect(81, 100, 2, 2), 0, GCornerNone);
+    graphics_fill_rect(ctx, GRect(79, 91, 2, 8), 0, GCornerNone);
+    graphics_fill_rect(ctx, GRect(85, 93, 2, 2), 0, GCornerNone);
+    graphics_fill_rect(ctx, GRect(83, 95, 2, 2), 0, GCornerNone);
+    graphics_fill_rect(ctx, GRect(81, 97, 2, 2), 0, GCornerNone);
 }
 
 static void draw_kani(GContext *ctx) {
@@ -170,38 +161,25 @@ static void draw_kani(GContext *ctx) {
     draw_rows(ctx, KANI_BITMAP, KANI_ROWS, KANI_COLS, 44, 108, 3);
 }
 
-static void draw_usage_group(GContext *ctx, const char *label, int label_x,
-                             int digits_x, int value) {
-    graphics_context_set_fill_color(ctx, GColorWhite);
-    micro5_draw(ctx, label_x, 160, label, 1);
-    if (value > 99) value = 99;
-    mini_digit_draw(ctx, digits_x, 154, value / 10);
-    mini_digit_draw(ctx, digits_x + 9, 154, value % 10);
-    micro5_draw(ctx, digits_x + 18, 160, "%", 1);
+static void draw_usage_value(GContext *ctx, int center_x, int value) {
+    char buf[8];
+    if (value > 100) value = 100;
+    snprintf(buf, sizeof(buf), "%d%%", value);
+    int w = micro5_text_width(buf, 2);
+    micro5_draw(ctx, center_x - w / 2, 154, buf, 2);
 }
 
 static void draw_bottom_bar(GContext *ctx) {
-    /* black bar, mirroring the top bar */
+    /* black bar with a clean straight edge, mirroring the top bar */
     graphics_context_set_fill_color(ctx, GColorBlack);
     graphics_fill_rect(ctx, GRect(0, 150, 144, 18), 0, GCornerNone);
-    /* ragged top edge blocks (ground silhouette) */
-    static const int16_t edge_x[] = {
-        0, 7, 11, 18, 28, 32, 35, 43, 50, 54, 61, 71, 75, 78,
-        85, 92, 96, 103, 113, 117, 120, 128, 135, 141
-    };
-    for (unsigned i = 0; i < sizeof(edge_x) / sizeof(edge_x[0]); i++) {
-        graphics_fill_rect(ctx, GRect(edge_x[i], 147, 3, 3), 0, GCornerNone);
-    }
     /* Clawd icon */
     graphics_context_set_fill_color(ctx, GColorWhite);
     draw_rows(ctx, CLAWD_ICON, ICON_ROWS, ICON_COLS, ICON_X, ICON_Y, 1);
-    /* separators */
-    graphics_fill_rect(ctx, GRect(59, 155, 1, 11), 0, GCornerNone);
-    graphics_fill_rect(ctx, GRect(102, 155, 1, 11), 0, GCornerNone);
-    /* usage groups */
-    draw_usage_group(ctx, "5H",    24,  32, s_usage_5h);
-    draw_usage_group(ctx, "WEEK",  62,  78, s_usage_week);
-    draw_usage_group(ctx, "FABLE", 103, 120, s_usage_fable);
+    /* usage values (Micro5 @2x), evenly spaced */
+    draw_usage_value(ctx,  44, s_usage_5h);
+    draw_usage_value(ctx,  84, s_usage_week);
+    draw_usage_value(ctx, 124, s_usage_fable);
 }
 
 static void bg_draw(Layer *layer, GContext *ctx) {
