@@ -37,7 +37,7 @@ def render_glyph(path, ch, size, thresh=128, pen=(4, 4)):
         rows.append(v)
     return c.width, c.height, rows, bbox[1] - pen[1]
 
-CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789%'
+CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789%-'
 glyphs = {ch: render_glyph(MICRO5, ch, 10) for ch in CHARS}
 yoffs = {glyphs[ch][3] for ch in CHARS}
 base_yoff = min(yoffs)
@@ -58,6 +58,7 @@ emit("    if (c >= 'A' && c <= 'Z') return c - 'A';")
 emit("    if (c >= 'a' && c <= 'z') return c - 'a';")
 emit("    if (c >= '0' && c <= '9') return 26 + (c - '0');")
 emit("    if (c == '%') return 36;")
+emit("    if (c == '-') return 37;")
 emit('    return -1;')
 emit('}')
 emit('')

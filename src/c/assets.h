@@ -43,6 +43,7 @@ static const M5Glyph MICRO5[] = {
     /* 8 */ { 3, 5, 0, { 0x07, 0x05, 0x07, 0x05, 0x07 } },
     /* 9 */ { 3, 5, 0, { 0x07, 0x05, 0x07, 0x01, 0x07 } },
     /* % */ { 5, 5, 0, { 0x11, 0x02, 0x04, 0x08, 0x11 } },
+    /* - */ { 3, 1, 2, { 0x07 } },
 };
 
 static int micro5_index(char c) {
@@ -50,6 +51,7 @@ static int micro5_index(char c) {
     if (c >= 'a' && c <= 'z') return c - 'a';
     if (c >= '0' && c <= '9') return 26 + (c - '0');
     if (c == '%') return 36;
+    if (c == '-') return 37;
     return -1;
 }
 

@@ -1,4 +1,5 @@
 #include <pebble.h>
+#include <message_keys.auto.h>
 #include "assets.h"
 
 /* ====================================================================
@@ -21,11 +22,17 @@ static int s_minute = 0;
 static char s_date_buf[16] = "THU JUL 23";
 static int s_batt_pct = 80;
 
-/* Claude usage placeholders — wired to real data in a later phase */
-static int s_usage_5h = 38;
-static int s_usage_week = 38;
-static int s_usage_fable = 38;
-static char s_bubble_buf[64] = "1を押してください";
+/* Live data from the phone (PebbleKit JS); -1 = unknown -> "--%" */
+static int s_usage_5h = -1;
+static int s_usage_week = -1;
+static int s_usage_fable = -1;
+static char s_bubble_buf[128] = "...";
+
+/* persist keys */
+#define PKEY_BUBBLE 1
+#define PKEY_U5H    2
+#define PKEY_UWEEK  3
+#define PKEY_UFABLE 4
 
 /* ================= Generic bitmap-row renderer ================= */
 
@@ -181,8 +188,12 @@ static void draw_kani(GContext *ctx) {
 
 static void draw_usage_value(GContext *ctx, int center_x, int value) {
     char buf[8];
-    if (value > 100) value = 100;
-    snprintf(buf, sizeof(buf), "%d%%", value);
+    if (value < 0) {
+        snprintf(buf, sizeof(buf), "--%%");
+    } else {
+        if (value > 100) value = 100;
+        snprintf(buf, sizeof(buf), "%d%%", value);
+    }
     int w = micro5_text_width(buf, 2);
     micro5_draw(ctx, center_x - w / 2, 154, buf, 2);
 }
@@ -236,6 +247,40 @@ static void battery_handler(BatteryChargeState state) {
     layer_mark_dirty(s_bg_layer);
 }
 
+static void inbox_received(DictionaryIterator *iter, void *context) {
+    Tuple *t;
+    bool bar_dirty = false;
+
+    t = dict_find(iter, MESSAGE_KEY_BUBBLE_TEXT);
+    if (t) {
+        strncpy(s_bubble_buf, t->value->cstring, sizeof(s_bubble_buf) - 1);
+        s_bubble_buf[sizeof(s_bubble_buf) - 1] = '\0';
+        persist_write_string(PKEY_BUBBLE, s_bubble_buf);
+        if (s_bubble_text_layer) {
+            text_layer_set_text(s_bubble_text_layer, s_bubble_buf);
+        }
+    }
+    t = dict_find(iter, MESSAGE_KEY_U5H);
+    if (t) { s_usage_5h = t->value->int32; persist_write_int(PKEY_U5H, s_usage_5h); bar_dirty = true; }
+    t = dict_find(iter, MESSAGE_KEY_UWEEK);
+    if (t) { s_usage_week = t->value->int32; persist_write_int(PKEY_UWEEK, s_usage_week); bar_dirty = true; }
+    t = dict_find(iter, MESSAGE_KEY_UFABLE);
+    if (t) { s_usage_fable = t->value->int32; persist_write_int(PKEY_UFABLE, s_usage_fable); bar_dirty = true; }
+
+    if (bar_dirty) {
+        layer_mark_dirty(s_bg_layer);
+    }
+}
+
+static void load_persisted(void) {
+    if (persist_exists(PKEY_BUBBLE)) {
+        persist_read_string(PKEY_BUBBLE, s_bubble_buf, sizeof(s_bubble_buf));
+    }
+    if (persist_exists(PKEY_U5H))    s_usage_5h    = persist_read_int(PKEY_U5H);
+    if (persist_exists(PKEY_UWEEK))  s_usage_week  = persist_read_int(PKEY_UWEEK);
+    if (persist_exists(PKEY_UFABLE)) s_usage_fable = persist_read_int(PKEY_UFABLE);
+}
+
 static void main_window_load(Window *window) {
     Layer *window_layer = window_get_root_layer(window);
     GRect bounds = layer_get_bounds(window_layer);
@@ -253,6 +298,7 @@ static void main_window_load(Window *window) {
     text_layer_set_font(s_bubble_text_layer,
                         fonts_get_system_font(FONT_KEY_GOTHIC_14));
     text_layer_set_text_alignment(s_bubble_text_layer, GTextAlignmentCenter);
+    text_layer_set_overflow_mode(s_bubble_text_layer, GTextOverflowModeTrailingEllipsis);
     text_layer_set_text(s_bubble_text_layer, s_bubble_buf);
     layer_add_child(window_layer, text_layer_get_layer(s_bubble_text_layer));
 }
@@ -263,12 +309,15 @@ static void main_window_unload(Window *window) {
 }
 
 static void init(void) {
+    load_persisted();
     s_main_window = window_create();
     window_set_window_handlers(s_main_window, (WindowHandlers) {
         .load = main_window_load,
         .unload = main_window_unload,
     });
     window_stack_push(s_main_window, true);
+    app_message_register_inbox_received(inbox_received);
+    app_message_open(512, 64);
     tick_timer_service_subscribe(MINUTE_UNIT, tick_handler);
     battery_state_service_subscribe(battery_handler);
     time_t now = time(NULL);

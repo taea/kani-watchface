@@ -12,6 +12,12 @@
     "enableMultiJS": true,
     "targetPlatforms": ["flint"],
     "watchapp": { "watchface": true },
+    "messageKeys": [
+      "BUBBLE_TEXT",
+      "U5H",
+      "UWEEK",
+      "UFABLE"
+    ],
     "resources": { "media": [] }
   }
 }
