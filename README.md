@@ -130,6 +130,7 @@ scripts/com.kani.usage-push.plist  launchd 定義
 
 - [ ] 天気アイコン（上バー）
 - [ ] KoR 当日版（スケジュール連動）
+- [ ] おもち版 Watch Face
 - [ ] ちくわ版 Watch Face
 - [ ] Pebble Time 2（emery, 200×228, 64-color）カラー対応
 
