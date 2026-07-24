@@ -22,6 +22,18 @@ static int s_minute = 0;
 static char s_date_buf[16] = "THU JUL 23";
 static int s_batt_pct = 80;
 
+/* kani side-walk: a short scuttle once a minute */
+#define KANI_MIN_X 26
+#define KANI_MAX_X 64
+#define KANI_STEP_PX 2
+#define KANI_STEPS_PER_MIN 4
+#define KANI_STEP_MS 300
+static int s_kani_x = 44;
+static int s_kani_dir = 1;
+static int s_kani_frame = 0;
+static int s_walk_steps_left = 0;
+static AppTimer *s_walk_timer = NULL;
+
 /* Live data from the phone (PebbleKit JS); -1 = unknown -> "--%" */
 static int s_usage_5h = -1;
 static int s_usage_week = -1;
@@ -183,7 +195,12 @@ static void draw_water(GContext *ctx) {
 static void draw_kani(GContext *ctx) {
     draw_water(ctx);
     graphics_context_set_fill_color(ctx, GColorBlack);
-    draw_rows(ctx, KANI_BITMAP, KANI_ROWS, KANI_COLS, 44, 108, 3);
+    /* body (all rows but the last) */
+    draw_rows(ctx, KANI_BITMAP, KANI_ROWS - 1, KANI_COLS, s_kani_x, 108, 3);
+    /* last leg row steps sideways one dot while walking */
+    int foot_dx = (s_kani_frame & 1) ? 3 * s_kani_dir : 0;
+    draw_rows(ctx, &KANI_BITMAP[KANI_ROWS - 1], 1, KANI_COLS,
+              s_kani_x + foot_dx, 108 + (KANI_ROWS - 1) * 3, 3);
 }
 
 static void draw_usage_value(GContext *ctx, int center_x, int value) {
@@ -223,6 +240,19 @@ static void bg_draw(Layer *layer, GContext *ctx) {
 
 /* ================= App lifecycle ================= */
 
+static void walk_step(void *context) {
+    s_walk_timer = NULL;
+    s_kani_x += s_kani_dir * KANI_STEP_PX;
+    if (s_kani_x <= KANI_MIN_X || s_kani_x >= KANI_MAX_X) {
+        s_kani_dir = -s_kani_dir;
+    }
+    s_kani_frame++;
+    layer_mark_dirty(s_bg_layer);
+    if (--s_walk_steps_left > 0) {
+        s_walk_timer = app_timer_register(KANI_STEP_MS, walk_step, NULL);
+    }
+}
+
 static void tick_handler(struct tm *tick_time, TimeUnits units_changed) {
     s_hour = tick_time->tm_hour;
     s_minute = tick_time->tm_min;
@@ -238,6 +268,12 @@ static void tick_handler(struct tm *tick_time, TimeUnits units_changed) {
 
     BatteryChargeState battery = battery_state_service_peek();
     s_batt_pct = battery.charge_percent;
+
+    /* start this minute's scuttle */
+    s_walk_steps_left = KANI_STEPS_PER_MIN;
+    if (!s_walk_timer) {
+        s_walk_timer = app_timer_register(KANI_STEP_MS, walk_step, NULL);
+    }
 
     layer_mark_dirty(s_bg_layer);
 }
@@ -326,6 +362,10 @@ static void init(void) {
 }
 
 static void deinit(void) {
+    if (s_walk_timer) {
+        app_timer_cancel(s_walk_timer);
+        s_walk_timer = NULL;
+    }
     battery_state_service_unsubscribe();
     tick_timer_service_unsubscribe();
     window_destroy(s_main_window);
