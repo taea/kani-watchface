@@ -195,10 +195,16 @@ static void draw_water(GContext *ctx) {
 static void draw_kani(GContext *ctx) {
     draw_water(ctx);
     graphics_context_set_fill_color(ctx, GColorBlack);
-    /* body (all rows but the last) */
-    draw_rows(ctx, KANI_BITMAP, KANI_ROWS - 1, KANI_COLS, s_kani_x, 108, 3);
+    bool mid_step = (s_kani_frame & 1);
+    /* claws snap shut on every other step (chokichoki); open at rest */
+    uint32_t head[2];
+    head[0] = mid_step ? 0x08002 : KANI_BITMAP[0];             /* #.# -> .#. */
+    head[1] = mid_step ? (KANI_BITMAP[1] | 0x08002) : KANI_BITMAP[1]; /* #.# -> ### */
+    draw_rows(ctx, head, 2, KANI_COLS, s_kani_x, 108, 3);
+    /* body */
+    draw_rows(ctx, &KANI_BITMAP[2], KANI_ROWS - 3, KANI_COLS, s_kani_x, 108 + 2 * 3, 3);
     /* last leg row steps sideways one dot while walking */
-    int foot_dx = (s_kani_frame & 1) ? 3 * s_kani_dir : 0;
+    int foot_dx = mid_step ? 3 * s_kani_dir : 0;
     draw_rows(ctx, &KANI_BITMAP[KANI_ROWS - 1], 1, KANI_COLS,
               s_kani_x + foot_dx, 108 + (KANI_ROWS - 1) * 3, 3);
 }
@@ -222,12 +228,12 @@ static void draw_bottom_bar(GContext *ctx) {
     /* Clawd icon */
     graphics_context_set_fill_color(ctx, GColorWhite);
     draw_rows(ctx, CLAWD_ICON, ICON_ROWS, ICON_COLS, ICON_X, ICON_Y, 1);
-    /* usage values (Micro5 @2x), evenly spaced, with small square dots between */
-    draw_usage_value(ctx,  44, s_usage_5h);
-    draw_usage_value(ctx,  84, s_usage_week);
+    /* usage values (Micro5 @2x), packed tighter to breathe away from Clawd */
+    draw_usage_value(ctx,  52, s_usage_5h);
+    draw_usage_value(ctx,  88, s_usage_week);
     draw_usage_value(ctx, 124, s_usage_fable);
-    graphics_fill_rect(ctx, GRect(63, 158, 2, 2), 0, GCornerNone);
-    graphics_fill_rect(ctx, GRect(103, 158, 2, 2), 0, GCornerNone);
+    graphics_fill_rect(ctx, GRect(69, 158, 2, 2), 0, GCornerNone);
+    graphics_fill_rect(ctx, GRect(105, 158, 2, 2), 0, GCornerNone);
 }
 
 static void bg_draw(Layer *layer, GContext *ctx) {
