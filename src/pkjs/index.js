@@ -12,7 +12,8 @@ var KOGANI_FEED_URL =
   'https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed' +
   '?actor=kani.show&limit=1&filter=posts_no_replies';
 
-var USAGE_URL = 'https://taea.kani.show/usage.json';
+var USAGE_URL =
+  'https://gist.githubusercontent.com/taea/a327dbf92943a64fa4efb6e46db98e1f/raw';
 
 var REFRESH_MS = 30 * 60 * 1000; /* 30 min */
 
@@ -46,8 +47,8 @@ function koganiTitle(feedJson) {
 
 function clampPct(v) {
   v = Number(v);
-  if (isNaN(v)) return null;
-  return Math.max(0, Math.min(100, Math.round(v)));
+  if (isNaN(v) || v < 0) return null; /* -1 = feed not primed yet */
+  return Math.min(100, Math.round(v));
 }
 
 function refresh() {
