@@ -179,22 +179,19 @@ sr = max(round((r['y'] - sy0) / P) for r in st5) + 1
 sub = [[0] * sc for _ in range(sr)]
 for r in st5:
     sub[round((r['y'] - sy0) / P)][round((r['x'] - sx0) / P)] = 1
-LC, LR = sc // 2, (sr + 1) // 2
+LC, LR = 20, 14  # slightly-bigger icon, nearest-sampled from the 32x22 sub-grid
 icon = [[0] * LC for _ in range(LR)]
 for ly in range(LR):
-    for lx in range(LC):
-        n = 0
-        for dy in range(2):
-            for dx in range(2):
-                yy, xx = ly * 2 + dy, lx * 2 + dx
-                if yy < sr and xx < sc and sub[yy][xx]:
-                    n += 1
-        icon[ly][lx] = 1 if n >= 2 else 0
-emit(f'/* Clawd icon from SVG, logical {LC}x{LR}, 1px per dot. */')
+    yy = min(sr - 1, round((ly + 0.5) * sr / LR - 0.5))
+    for lx in range(LC // 2):  # sample left half, mirror to keep symmetry
+        xx = min(sc - 1, round((lx + 0.5) * sc / LC - 0.5))
+        icon[ly][lx] = sub[yy][xx]
+        icon[ly][LC - 1 - lx] = sub[yy][xx]
+emit(f'/* Clawd icon from SVG sub-grid, sampled to {LC}x{LR}. */')
 emit(f'#define ICON_COLS {LC}')
 emit(f'#define ICON_ROWS {LR}')
-emit('#define ICON_X 4')
-emit('#define ICON_Y 154')
+emit('#define ICON_X 7')
+emit('#define ICON_Y 152')
 emit('static const uint32_t CLAWD_ICON[ICON_ROWS] = {')
 for row in icon:
     v = 0

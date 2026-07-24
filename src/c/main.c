@@ -123,21 +123,21 @@ static void draw_top_bar(GContext *ctx) {
     char buf[8];
     snprintf(buf, sizeof(buf), "%d%%", s_batt_pct);
     int text_x = 137 - micro5_text_width(buf, 2);
-    int bx = text_x - 21;
-    graphics_fill_rect(ctx, GRect(bx, 3, 17, 11), 0, GCornerNone);
+    int bx = text_x - 21; /* 15px shell + 1px nub + 5px margin */
+    graphics_fill_rect(ctx, GRect(bx, 4, 15, 9), 0, GCornerNone);
     graphics_context_set_fill_color(ctx, GColorBlack);
-    graphics_fill_rect(ctx, GRect(bx + 1, 4, 15, 9), 0, GCornerNone);
+    graphics_fill_rect(ctx, GRect(bx + 1, 5, 13, 7), 0, GCornerNone);
     graphics_context_set_fill_color(ctx, GColorWhite);
-    int fill_w = (15 * s_batt_pct + 50) / 100;
+    int fill_w = (13 * s_batt_pct + 50) / 100;
     if (fill_w > 0) {
-        graphics_fill_rect(ctx, GRect(bx + 1, 4, fill_w, 9), 0, GCornerNone);
+        graphics_fill_rect(ctx, GRect(bx + 1, 5, fill_w, 7), 0, GCornerNone);
     }
-    graphics_fill_rect(ctx, GRect(bx + 17, 7, 2, 4), 0, GCornerNone);
+    graphics_fill_rect(ctx, GRect(bx + 15, 7, 1, 3), 0, GCornerNone);
     micro5_draw(ctx, text_x, 4, buf, 2);
 }
 
 static void draw_time(GContext *ctx) {
-    const int16_t Y = 24;
+    const int16_t Y = 26;
     graphics_context_set_fill_color(ctx, GColorBlack);
     big_digit_draw(ctx,   7, Y, s_hour / 10);
     big_digit_draw(ctx,  39, Y, s_hour % 10);
@@ -151,23 +151,23 @@ static void draw_time(GContext *ctx) {
 static void draw_bubble(GContext *ctx) {
     graphics_context_set_fill_color(ctx, GColorBlack);
     /* frame */
-    graphics_fill_rect(ctx, GRect(10, 70, 123, 2), 0, GCornerNone);   /* top */
-    graphics_fill_rect(ctx, GRect(10, 91, 123, 2), 0, GCornerNone);   /* bottom */
-    graphics_fill_rect(ctx, GRect(6, 74, 2, 15), 0, GCornerNone);     /* left */
-    graphics_fill_rect(ctx, GRect(135, 74, 2, 15), 0, GCornerNone);   /* right */
+    graphics_fill_rect(ctx, GRect(10, 72, 123, 2), 0, GCornerNone);   /* top */
+    graphics_fill_rect(ctx, GRect(10, 93, 123, 2), 0, GCornerNone);   /* bottom */
+    graphics_fill_rect(ctx, GRect(6, 76, 2, 15), 0, GCornerNone);     /* left */
+    graphics_fill_rect(ctx, GRect(135, 76, 2, 15), 0, GCornerNone);   /* right */
     /* corner steps */
-    graphics_fill_rect(ctx, GRect(8, 72, 2, 2), 0, GCornerNone);
-    graphics_fill_rect(ctx, GRect(133, 72, 2, 2), 0, GCornerNone);
-    graphics_fill_rect(ctx, GRect(8, 89, 2, 2), 0, GCornerNone);
-    graphics_fill_rect(ctx, GRect(133, 89, 2, 2), 0, GCornerNone);
+    graphics_fill_rect(ctx, GRect(8, 74, 2, 2), 0, GCornerNone);
+    graphics_fill_rect(ctx, GRect(133, 74, 2, 2), 0, GCornerNone);
+    graphics_fill_rect(ctx, GRect(8, 91, 2, 2), 0, GCornerNone);
+    graphics_fill_rect(ctx, GRect(133, 91, 2, 2), 0, GCornerNone);
     /* tail: open a gap in the bottom border, then step down-left */
     graphics_context_set_fill_color(ctx, GColorWhite);
-    graphics_fill_rect(ctx, GRect(81, 90, 4, 3), 0, GCornerNone);
+    graphics_fill_rect(ctx, GRect(81, 92, 4, 3), 0, GCornerNone);
     graphics_context_set_fill_color(ctx, GColorBlack);
-    graphics_fill_rect(ctx, GRect(79, 91, 2, 8), 0, GCornerNone);
-    graphics_fill_rect(ctx, GRect(85, 93, 2, 2), 0, GCornerNone);
-    graphics_fill_rect(ctx, GRect(83, 95, 2, 2), 0, GCornerNone);
-    graphics_fill_rect(ctx, GRect(81, 97, 2, 2), 0, GCornerNone);
+    graphics_fill_rect(ctx, GRect(79, 93, 2, 8), 0, GCornerNone);
+    graphics_fill_rect(ctx, GRect(85, 95, 2, 2), 0, GCornerNone);
+    graphics_fill_rect(ctx, GRect(83, 97, 2, 2), 0, GCornerNone);
+    graphics_fill_rect(ctx, GRect(81, 99, 2, 2), 0, GCornerNone);
 }
 
 /* Waterside gradient: dither bands fading up from the black bar */
@@ -328,7 +328,7 @@ static void main_window_load(Window *window) {
 
     /* System font: with the Japanese language pack installed on the watch,
      * GOTHIC covers kana/kanji. The emulator (EN firmware) shows tofu. */
-    s_bubble_text_layer = text_layer_create(GRect(10, 72, 124, 20));
+    s_bubble_text_layer = text_layer_create(GRect(10, 74, 124, 20));
     text_layer_set_background_color(s_bubble_text_layer, GColorClear);
     text_layer_set_text_color(s_bubble_text_layer, GColorBlack);
     text_layer_set_font(s_bubble_text_layer,
