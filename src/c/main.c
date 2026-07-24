@@ -26,7 +26,7 @@ static int s_batt_pct = 80;
 #define KANI_MIN_X 26
 #define KANI_MAX_X 64
 #define KANI_STEP_PX 2
-#define KANI_STEPS_PER_MIN 4
+#define KANI_STEPS_PER_MIN 6
 #define KANI_STEP_MS 300
 static int s_kani_x = 44;
 static int s_kani_dir = 1;
@@ -284,11 +284,14 @@ static void tick_handler(struct tm *tick_time, TimeUnits units_changed) {
     BatteryChargeState battery = battery_state_service_peek();
     s_batt_pct = battery.charge_percent;
 
-    /* start this minute's scuttle */
-    s_walk_steps_left = KANI_STEPS_PER_MIN;
-    if (!s_walk_timer) {
-        s_walk_timer = app_timer_register(KANI_STEP_MS, walk_step, NULL);
+    /* start this minute's scuttle: first step right on the tick.
+     * If a timer is somehow still pending, cancel it — self-healing. */
+    if (s_walk_timer) {
+        app_timer_cancel(s_walk_timer);
+        s_walk_timer = NULL;
     }
+    s_walk_steps_left = KANI_STEPS_PER_MIN;
+    walk_step(NULL);
 
     layer_mark_dirty(s_bg_layer);
 }
