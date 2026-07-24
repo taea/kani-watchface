@@ -39,7 +39,9 @@ function koganiTitle(feedJson) {
     var line = text.split('\n')[0];
     /* strip the leading crab stamp */
     line = line.replace(/^🦀\s*/, '');
-    return line.slice(0, 120);
+    /* keep it short: 40 chars stays well under the watch-side buffer
+     * even if every char is multi-byte UTF-8 */
+    return line.slice(0, 40);
   } catch (e) {
     return null;
   }

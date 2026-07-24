@@ -38,7 +38,7 @@ static AppTimer *s_walk_timer = NULL;
 static int s_usage_5h = -1;
 static int s_usage_week = -1;
 static int s_usage_fable = -1;
-static char s_bubble_buf[128] = "...";
+static char s_bubble_buf[192] = "...";
 
 /* persist keys */
 #define PKEY_BUBBLE 1
@@ -246,6 +246,13 @@ static void bg_draw(Layer *layer, GContext *ctx) {
 
 /* ================= App lifecycle ================= */
 
+static void walk_settle(void *context) {
+    /* rest pose: straight legs, open claws */
+    s_walk_timer = NULL;
+    s_kani_frame = 0;
+    layer_mark_dirty(s_bg_layer);
+}
+
 static void walk_step(void *context) {
     s_walk_timer = NULL;
     s_kani_x += s_kani_dir * KANI_STEP_PX;
@@ -256,6 +263,8 @@ static void walk_step(void *context) {
     layer_mark_dirty(s_bg_layer);
     if (--s_walk_steps_left > 0) {
         s_walk_timer = app_timer_register(KANI_STEP_MS, walk_step, NULL);
+    } else {
+        s_walk_timer = app_timer_register(KANI_STEP_MS, walk_settle, NULL);
     }
 }
 
