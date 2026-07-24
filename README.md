@@ -5,6 +5,10 @@ taea デザインの Pebble 2 Duo 用ウォッチフェイス。
 
 ![screenshot](screenshot_v17.png)
 
+
+https://github.com/user-attachments/assets/1885a030-bb3f-4e84-aa19-3d3f40355991
+
+
 デザインの原本と経緯は [Issue #1](https://github.com/taea/kani-watchface/issues/1)（Illustrator 2x 設計図 + SVG）。
 
 ## 表示しているもの
