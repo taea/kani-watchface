@@ -15,7 +15,9 @@
 
 static Window *s_main_window;
 static Layer *s_bg_layer;
+static Layer *s_colon_layer;
 static TextLayer *s_bubble_text_layer;
+static bool s_colon_on = true;
 
 static int s_hour = 0;
 static int s_minute = 0;
@@ -141,11 +143,17 @@ static void draw_time(GContext *ctx) {
     graphics_context_set_fill_color(ctx, GColorBlack);
     big_digit_draw(ctx,   7, Y, s_hour / 10);
     big_digit_draw(ctx,  39, Y, s_hour % 10);
-    /* colon: two plain squares */
-    graphics_fill_rect(ctx, GRect(70, Y + 10, 5, 5), 0, GCornerNone);
-    graphics_fill_rect(ctx, GRect(70, Y + 25, 5, 5), 0, GCornerNone);
     big_digit_draw(ctx,  79, Y, s_minute / 10);
     big_digit_draw(ctx, 111, Y, s_minute % 10);
+}
+
+/* colon on its own tiny layer (frame (70,36,5,20)) so the per-second
+ * blink only redraws these 100 pixels */
+static void colon_draw(Layer *layer, GContext *ctx) {
+    if (!s_colon_on) return;
+    graphics_context_set_fill_color(ctx, GColorBlack);
+    graphics_fill_rect(ctx, GRect(0, 0, 5, 5), 0, GCornerNone);
+    graphics_fill_rect(ctx, GRect(0, 15, 5, 5), 0, GCornerNone);
 }
 
 static void draw_bubble(GContext *ctx) {
@@ -269,6 +277,15 @@ static void walk_step(void *context) {
 }
 
 static void tick_handler(struct tm *tick_time, TimeUnits units_changed) {
+    /* every second: blink the colon (tiny layer only) */
+    s_colon_on = ((tick_time->tm_sec & 1) == 0);
+    if (s_colon_layer) {
+        layer_mark_dirty(s_colon_layer);
+    }
+    if (!(units_changed & MINUTE_UNIT)) {
+        return;
+    }
+
     s_hour = tick_time->tm_hour;
     s_minute = tick_time->tm_min;
     if (!clock_is_24h_style()) {
@@ -344,6 +361,10 @@ static void main_window_load(Window *window) {
     layer_set_update_proc(s_bg_layer, bg_draw);
     layer_add_child(window_layer, s_bg_layer);
 
+    s_colon_layer = layer_create(GRect(70, 36, 5, 20));
+    layer_set_update_proc(s_colon_layer, colon_draw);
+    layer_add_child(window_layer, s_colon_layer);
+
     /* System font: with the Japanese language pack installed on the watch,
      * GOTHIC covers kana/kanji. The emulator (EN firmware) shows tofu. */
     s_bubble_text_layer = text_layer_create(GRect(10, 74, 124, 20));
@@ -359,6 +380,8 @@ static void main_window_load(Window *window) {
 
 static void main_window_unload(Window *window) {
     text_layer_destroy(s_bubble_text_layer);
+    layer_destroy(s_colon_layer);
+    s_colon_layer = NULL;
     layer_destroy(s_bg_layer);
 }
 
@@ -372,7 +395,7 @@ static void init(void) {
     window_stack_push(s_main_window, true);
     app_message_register_inbox_received(inbox_received);
     app_message_open(512, 64);
-    tick_timer_service_subscribe(MINUTE_UNIT, tick_handler);
+    tick_timer_service_subscribe(SECOND_UNIT, tick_handler);
     battery_state_service_subscribe(battery_handler);
     time_t now = time(NULL);
     struct tm *tick_time = localtime(&now);
