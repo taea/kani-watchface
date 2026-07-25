@@ -75,7 +75,7 @@ https://github.com/user-attachments/assets/1885a030-bb3f-4e84-aa19-3d3f40355991
         └─ Gist usage.json を更新 (gh api PATCH)
 
 [スマホ] src/pkjs/index.js (起動時 + 30分ごと)
-   ├─ Bluesky 公開 API: カニ省 @kani.show の最新投稿 → 先頭行(🦀を剥ぐ, 40字まで)
+   ├─ Bluesky 公開 API: カニ省 @kani.show の最新投稿 → 先頭行(絵文字を剥ぐ, 40字まで)
    ├─ Gist raw: usage.json → 5h / week / fable
    └─ AppMessage: BUBBLE_TEXT / U5H / UWEEK / UFABLE
 
@@ -86,6 +86,7 @@ https://github.com/user-attachments/assets/1885a030-bb3f-4e84-aa19-3d3f40355991
 
 - Gist: `gist.githubusercontent.com/taea/a327dbf92943a64fa4efb6e46db98e1f/raw`
 - 飛脚のログ: `/tmp/kani-usage-push.log`
+- ふきだしは絵文字を落としてから送る（時計のフォントに絵文字グリフが無く豆腐になるため）。子ガニの投稿は必ず `🦀 ` で始まるが、エミュレータの pkjs は astral 面を下位 16bit に切り詰める（U+1F980 → U+F980「呂」）ので、サロゲートペアと切り詰め後の私用領域・互換漢字ブロックの両方を剥ぐ
 - トークン期限切れ時は黙って見送る（Claude Code を使えばトークンが更新され、次の便で復活）
 
 ## カニのアニメーション仕様
