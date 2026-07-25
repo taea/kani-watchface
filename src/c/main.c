@@ -5,7 +5,7 @@
 /* ====================================================================
  * Kani Watchface v11 — taea's new design (issue #1)
  * Layout (144x168):
- *   y   0..17  top bar (black): Micro5 date left, battery icon + % right
+ *   y   0..17  top bar (black): Micro5 date left, battery % + icon right
  *   y  24..61  DSEG7-Bold time bitmaps, 24x38
  *   y  70..110 speech bubble (kogani's latest post, system JP font)
  *   y 108..146 kani pixel art (17x13 dots @3px)
@@ -67,7 +67,7 @@ static void draw_rows(GContext *ctx, const uint32_t *rows, int nrows, int ncols,
 /* ================= Micro 5 text (scale 1 = 5px cap, scale 2 = 10px cap) ===== */
 
 #define M5_TRACK 1
-#define M5_SPACE 2
+#define M5_SPACE 1
 
 static int micro5_text_width(const char *s, int scale) {
     int w = 0;
@@ -121,21 +121,22 @@ static void draw_top_bar(GContext *ctx) {
     graphics_context_set_fill_color(ctx, GColorWhite);
     /* date (Micro5 at 2x -> 10px cap) */
     micro5_draw(ctx, 7, 4, s_date_buf, 2);
-    /* battery % right-aligned to x=137, icon just left of it */
-    char buf[8];
-    snprintf(buf, sizeof(buf), "%d%%", s_batt_pct);
-    int text_x = 137 - micro5_text_width(buf, 2);
-    int bx = text_x - 21; /* 15px shell + 1px nub + 5px margin */
+    /* battery icon at the right edge (nub on x=137), % just left of it.
+     * shell = 1px white outline, 1px black gap, then the level bar, so the
+     * outline stays readable even at 100% */
+    const int bx = 122;
     graphics_fill_rect(ctx, GRect(bx, 4, 15, 9), 0, GCornerNone);
     graphics_context_set_fill_color(ctx, GColorBlack);
     graphics_fill_rect(ctx, GRect(bx + 1, 5, 13, 7), 0, GCornerNone);
     graphics_context_set_fill_color(ctx, GColorWhite);
-    int fill_w = (13 * s_batt_pct + 50) / 100;
+    int fill_w = (11 * s_batt_pct + 50) / 100;
     if (fill_w > 0) {
-        graphics_fill_rect(ctx, GRect(bx + 1, 5, fill_w, 7), 0, GCornerNone);
+        graphics_fill_rect(ctx, GRect(bx + 2, 6, fill_w, 5), 0, GCornerNone);
     }
     graphics_fill_rect(ctx, GRect(bx + 15, 7, 1, 3), 0, GCornerNone);
-    micro5_draw(ctx, text_x, 4, buf, 2);
+    char buf[8];
+    snprintf(buf, sizeof(buf), "%d%%", s_batt_pct);
+    micro5_draw(ctx, bx - 5 - micro5_text_width(buf, 2), 4, buf, 2);
 }
 
 static void draw_time(GContext *ctx) {
