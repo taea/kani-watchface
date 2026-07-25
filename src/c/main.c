@@ -139,17 +139,24 @@ static void draw_top_bar(GContext *ctx) {
     micro5_draw(ctx, bx - 5 - micro5_text_width(buf, 2), 4, buf, 2);
 }
 
+/* single-digit hours drop the leading zero (1:30, not 01:30 — issue #6) and the
+ * remaining three digits re-center: the block spans 7..135 -> 24..120 */
+#define TIME_DX ((s_hour >= 10) ? 0 : -15)
+
 static void draw_time(GContext *ctx) {
     const int16_t Y = 26;
+    const int16_t dx = TIME_DX;
     graphics_context_set_fill_color(ctx, GColorBlack);
-    big_digit_draw(ctx,   7, Y, s_hour / 10);
-    big_digit_draw(ctx,  39, Y, s_hour % 10);
-    big_digit_draw(ctx,  79, Y, s_minute / 10);
-    big_digit_draw(ctx, 111, Y, s_minute % 10);
+    if (s_hour >= 10) {
+        big_digit_draw(ctx, 7, Y, s_hour / 10);
+    }
+    big_digit_draw(ctx,  39 + dx, Y, s_hour % 10);
+    big_digit_draw(ctx,  79 + dx, Y, s_minute / 10);
+    big_digit_draw(ctx, 111 + dx, Y, s_minute % 10);
 }
 
-/* colon on its own tiny layer (frame (70,36,5,20)) so the per-second
- * blink only redraws these 100 pixels */
+/* colon on its own tiny 5x20 layer (x=70, or 55 when re-centered) so the
+ * per-second blink only redraws these 100 pixels */
 static void colon_draw(Layer *layer, GContext *ctx) {
     if (!s_colon_on) return;
     graphics_context_set_fill_color(ctx, GColorBlack);
@@ -292,6 +299,10 @@ static void tick_handler(struct tm *tick_time, TimeUnits units_changed) {
     if (!clock_is_24h_style()) {
         s_hour = s_hour % 12;
         if (s_hour == 0) s_hour = 12;
+    }
+    /* the colon rides along when the block re-centers (see TIME_DX) */
+    if (s_colon_layer) {
+        layer_set_frame(s_colon_layer, GRect(70 + TIME_DX, 36, 5, 20));
     }
 
     strftime(s_date_buf, sizeof(s_date_buf), "%a %b %d", tick_time);
