@@ -33,12 +33,29 @@ function getJSON(url, cb) {
   xhr.send();
 }
 
+/* The watch font has no emoji glyphs - anything it can't draw shows up as a
+ * blank box, so drop them here rather than shipping them over AppMessage.
+ *
+ * Every kogani post opens with a crab stamp (U+1F980). Matching it as a plain
+ * literal is not enough: the emulator's pkjs stores strings as UCS-2 and
+ * truncates astral code points to their low 16 bits, so the crab arrives as
+ * U+F980 (a CJK compatibility ideograph that renders as another glyph
+ * entirely). We therefore drop, in order: surrogate pairs, stray surrogate
+ * halves, the private-use and compatibility blocks astral chars land in when
+ * truncated, the BMP symbol/dingbat blocks, and the variation selectors and
+ * ZWJ that glue emoji sequences together. All escapes, so no literal emoji
+ * sits in the source to be mistaken for something we print. */
+var EMOJI =
+  /[\uD800-\uDBFF][\uDC00-\uDFFF]|[\uD800-\uDFFF\uE000-\uFAFF\uFFFD\u2600-\u27BF\u2B00-\u2BFF\uFE0E\uFE0F\u200D]/g;
+
+function stripEmoji(s) {
+  return s.replace(EMOJI, '').replace(/\s+/g, ' ').replace(/^ | $/g, '');
+}
+
 function koganiTitle(feedJson) {
   try {
     var text = feedJson.feed[0].post.record.text || '';
-    var line = text.split('\n')[0];
-    /* strip the leading crab stamp */
-    line = line.replace(/^🦀\s*/, '');
+    var line = stripEmoji(text.split('\n')[0]);
     /* keep it short: 40 chars stays well under the watch-side buffer
      * even if every char is multi-byte UTF-8 */
     return line.slice(0, 40);
