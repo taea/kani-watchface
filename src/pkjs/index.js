@@ -55,10 +55,17 @@ function stripEmoji(s) {
 function koganiTitle(feedJson) {
   try {
     var text = feedJson.feed[0].post.record.text || '';
-    var line = stripEmoji(text.split('\n')[0]);
+    var lines = text.split('\n');
+    var first = stripEmoji(lines[0]);
+    /* bokete posts: "🦀 カニbokete" / blank / joke text.
+     * Show the joke instead of the header (issue #9). */
+    if (first === 'カニbokete' && lines.length >= 3) {
+      var joke = stripEmoji(lines[2]);
+      if (joke) return joke.slice(0, 40);
+    }
     /* keep it short: 40 chars stays well under the watch-side buffer
      * even if every char is multi-byte UTF-8 */
-    return line.slice(0, 40);
+    return first.slice(0, 40);
   } catch (e) {
     return null;
   }
