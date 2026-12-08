@@ -16,8 +16,8 @@
  * emery (Pebble Time 2, 200x228, 64 colors) — same layout, scaled up,
  *   sky -> sea dither gradient behind, a speckled sandy beach in front:
  *   y   0..23  top bar (navy)
- *   y  24..89  sky: PictonBlue -> Celeste (Bayer 4x4 dither)
- *   y  90..187 sea: Cobalt at the horizon -> VividCerulean -> ElectricBlue
+ *   y  24..111 sky: PictonBlue -> Celeste (Bayer 4x4 dither)
+ *   y 112..187 sea: Cobalt at the horizon -> VividCerulean -> ElectricBlue
  *   y  33..85  DSEG7-Bold time bitmaps, 32x53 (navy, faint "8" ghosts)
  *   y  96..131 speech bubble (white fill, GOTHIC_18)
  *   y 148..199 red kani (17x13 dots @4px)
@@ -60,7 +60,7 @@
 #define KANI_MAX_X   96
 #define KANI_START_X 60
 #define KANI_STEP_PX 3
-#define HORIZON_Y    90          /* sky above, sea below (color only) */
+#define HORIZON_Y    112         /* sky above, sea below (color only) */
 #define WATER_Y0     170         /* bands start at y0, y1, y2, y3; end at the bar */
 #define WATER_Y1     176
 #define WATER_Y2     182
