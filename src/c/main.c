@@ -14,12 +14,15 @@
  *   y 150..167 bottom bar (black): Clawd icon + Claude usage (white)
  *
  * emery (Pebble Time 2, 200x228, 64 colors) — same layout, scaled up,
- *   sea-blue background with a sandy beach in front:
+ *   sky -> sea dither gradient behind, a speckled sandy beach in front:
  *   y   0..23  top bar (navy)
+ *   y  24..89  sky: PictonBlue -> Celeste (Bayer 4x4 dither)
+ *   y  90..187 sea: Cobalt at the horizon -> VividCerulean -> ElectricBlue
  *   y  33..85  DSEG7-Bold time bitmaps, 32x53 (navy, faint "8" ghosts)
  *   y  96..131 speech bubble (white fill, GOTHIC_18)
  *   y 148..199 red kani (17x13 dots @4px)
- *   y 170..203 shore: sand dither over the sea, solid sand from y188
+ *   y 170..203 shore: sand dither over the sea, solid sand from y188,
+ *              speckled with Rajah / Brass / white grains
  *   y 204..227 bottom bar (navy): orange Clawd + usage (tinted by level)
  * ==================================================================== */
 
@@ -57,6 +60,7 @@
 #define KANI_MAX_X   96
 #define KANI_START_X 60
 #define KANI_STEP_PX 3
+#define HORIZON_Y    90          /* sky above, sea below (color only) */
 #define WATER_Y0     170         /* bands start at y0, y1, y2, y3; end at the bar */
 #define WATER_Y1     176
 #define WATER_Y2     182
@@ -104,6 +108,7 @@
 #define KANI_MAX_X   64
 #define KANI_START_X 44
 #define KANI_STEP_PX 2
+#define HORIZON_Y    66
 #define WATER_Y0     129
 #define WATER_Y1     134
 #define WATER_Y2     140
@@ -126,7 +131,6 @@
 #define C_INK         PBL_IF_COLOR_ELSE(GColorOxfordBlue, GColorBlack)    /* digits, bubble frame */
 #define C_BUBBLE_FILL GColorWhite
 #define C_GHOST       GColorVividCerulean /* unlit 7-seg segments (color only) */
-#define C_SAND        GColorPastelYellow /* the beach in front (color only) */
 
 static Window *s_main_window;
 static Layer *s_bg_layer;
@@ -331,36 +335,96 @@ static void draw_bubble(GContext *ctx) {
     graphics_fill_rect(ctx, GRect(TX, B + 4, 2, 2), 0, GCornerNone);
 }
 
-/* Waterside gradient: dither bands fading up from the bottom bar.
- * B/W: black dots on white. Color: the sea (background) gives way to the
- * sandy beach in front — sand dots thickening into solid sand. */
-static void draw_water(GContext *ctx) {
+/* Waterside band pattern: 12.5% / 25% / 50% / 75% dots, thickening down
+ * to the beach. */
+static bool shore_dot(int x, int y) {
+    if (y >= WATER_Y3) return !(((x & 1) == 0) && ((y & 1) == 0)); /* 75% */
+    if (y >= WATER_Y2) return ((x + y) & 1) == 0;                  /* 50% */
+    if (y >= WATER_Y1) return ((x & 1) == 0) && ((y & 1) == 0);    /* 25% */
+    return ((x & 3) == 0) && ((y & 1) == 0);                       /* 12.5% */
+}
+
 #ifdef PBL_COLOR
-    graphics_context_set_fill_color(ctx, C_SAND);
-    graphics_fill_rect(ctx, GRect(0, WATER_Y3, SCR_W, BOTTOM_Y - WATER_Y3), 0, GCornerNone);
-    const int y_end = WATER_Y3;
-#else
-    graphics_context_set_fill_color(ctx, GColorBlack);
-    const int y_end = BOTTOM_Y;
-#endif
-    for (int y = WATER_Y0; y < y_end; y++) {
-        for (int x = 0; x < SCR_W; x++) {
-            bool on;
-            if (y >= WATER_Y3) {
-                on = !(((x & 1) == 0) && ((y & 1) == 0)); /* 75% */
-            } else if (y >= WATER_Y2) {
-                on = ((x + y) & 1) == 0;                  /* 50% */
-            } else if (y >= WATER_Y1) {
-                on = ((x & 1) == 0) && ((y & 1) == 0);    /* 25% */
-            } else {
-                on = ((x & 3) == 0) && ((y & 1) == 0);    /* 12.5% */
+/* ---- color backdrop: sky -> sea dither gradient, then a speckled beach ----
+ * Painted straight into the 8-bit framebuffer (one byte per pixel, GColor
+ * argb) — tens of thousands of 1px fill_rects would be too slow for the
+ * walking animation. */
+#define ARGB(r, g, b) ((uint8_t)(0xC0 | ((r) << 4) | ((g) << 2) | (b)))
+
+typedef struct { int16_t y; uint8_t c; } GradStop;
+
+/* Between two stops the row is a Bayer-dithered mix of their colors.
+ * Two stops 1px apart make a hard edge (the horizon). */
+static const GradStop BACKDROP[] = {
+    { BAR_H,         ARGB(1, 2, 3) },  /* PictonBlue: high sky */
+    { HORIZON_Y - 1, ARGB(2, 3, 3) },  /* Celeste: hazy near the horizon */
+    { HORIZON_Y,     ARGB(0, 1, 2) },  /* CobaltBlue: deep sea at the horizon */
+    { HORIZON_Y + 40, ARGB(0, 2, 3) }, /* VividCerulean */
+    { WATER_Y3,      ARGB(1, 3, 3) },  /* ElectricBlue: shallows */
+};
+#define N_STOPS ((int)(sizeof(BACKDROP) / sizeof(BACKDROP[0])))
+
+static const uint8_t BAYER4[4][4] = {
+    {  0,  8,  2, 10 },
+    { 12,  4, 14,  6 },
+    {  3, 11,  1,  9 },
+    { 15,  7, 13,  5 },
+};
+
+#define C8_SAND      ARGB(3, 3, 2)  /* PastelYellow: the beach */
+#define C8_SAND_DARK ARGB(3, 2, 1)  /* Rajah: grains */
+#define C8_SAND_DEEP ARGB(2, 2, 1)  /* Brass: the odd dark grain */
+#define C8_SAND_LITE ARGB(3, 3, 3)  /* White: shell bits */
+
+/* Deterministic per-pixel hash, so the grains never shimmer between frames. */
+static uint32_t grain_hash(int x, int y) {
+    uint32_t h = (uint32_t)x * 374761393u + (uint32_t)y * 668265263u;
+    h = (h ^ (h >> 13)) * 1274126177u;
+    return h ^ (h >> 16);
+}
+
+static uint8_t sand_pixel(int x, int y) {
+    uint32_t h = grain_hash(x, y) & 63;
+    if (h < 5) return C8_SAND_DARK;   /* ~8% */
+    if (h < 6) return C8_SAND_DEEP;   /* ~1.5% */
+    if (h < 7) return C8_SAND_LITE;   /* ~1.5% */
+    return C8_SAND;
+}
+
+static void draw_backdrop(GContext *ctx) {
+    GBitmap *fb = graphics_capture_frame_buffer(ctx);
+    if (!fb) return;
+    int si = 0;
+    for (int y = BAR_H; y < BOTTOM_Y; y++) {
+        while (si < N_STOPS - 2 && y >= BACKDROP[si + 1].y) si++;
+        const GradStop *a = &BACKDROP[si], *b = &BACKDROP[si + 1];
+        int span = b->y - a->y;
+        int t = (y >= b->y) ? 16 : (span > 0 ? ((y - a->y) * 16) / span : 16);
+        GBitmapDataRowInfo row = gbitmap_get_data_row_info(fb, y);
+        const uint8_t *bayer = BAYER4[y & 3];
+        for (int x = row.min_x; x <= row.max_x; x++) {
+            uint8_t c = (bayer[x & 3] < t) ? b->c : a->c;
+            if (y >= WATER_Y3 || (y >= WATER_Y0 && shore_dot(x, y))) {
+                c = sand_pixel(x, y);  /* solid sand from WATER_Y3 */
             }
-            if (on) {
+            row.data[x] = c;
+        }
+    }
+    graphics_release_frame_buffer(ctx, fb);
+}
+#else
+/* B/W: black dots on white fading up from the bottom bar. */
+static void draw_water(GContext *ctx) {
+    graphics_context_set_fill_color(ctx, GColorBlack);
+    for (int y = WATER_Y0; y < BOTTOM_Y; y++) {
+        for (int x = 0; x < SCR_W; x++) {
+            if (shore_dot(x, y)) {
                 graphics_fill_rect(ctx, GRect(x, y, 1, 1), 0, GCornerNone);
             }
         }
     }
 }
+#endif
 
 #ifdef PBL_COLOR
 /* Paint-by-region for the red kani (bitmap rows/cols as in assets.h):
@@ -401,7 +465,9 @@ static void draw_kani_rows(GContext *ctx, const uint32_t *rows, int nrows, int r
 
 static void draw_kani(GContext *ctx) {
     const int s = KANI_SCALE;
+#ifndef PBL_COLOR
     draw_water(ctx);
+#endif
     graphics_context_set_fill_color(ctx, GColorBlack);
     bool mid_step = (s_kani_frame & 1);
     /* claws snap shut on every other step (chokichoki); open at rest */
@@ -458,6 +524,9 @@ static void draw_bottom_bar(GContext *ctx) {
 }
 
 static void bg_draw(Layer *layer, GContext *ctx) {
+#ifdef PBL_COLOR
+    draw_backdrop(ctx);
+#endif
     draw_top_bar(ctx);
     draw_time(ctx);
     draw_bubble(ctx);
