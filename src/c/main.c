@@ -16,10 +16,10 @@
  * emery (Pebble Time 2, 200x228, 64 colors) — same layout, scaled up,
  *   sky -> sea dither gradient behind, a speckled sandy beach in front:
  *   y   0..23  top bar (navy)
- *   y  24..111 sky: PictonBlue -> Celeste (Bayer 4x4 dither), a few clouds
- *   y 112..187 sea: Cobalt at the horizon -> VividCerulean -> ElectricBlue
+ *   y  24..130 sky: PictonBlue -> Celeste (Bayer 4x4 dither), a few clouds
+ *   y 131..187 sea: Cobalt at the horizon -> VividCerulean -> ElectricBlue
  *   y  33..85  DSEG7-Bold time bitmaps, 32x53 (navy)
- *   y 104..139 speech bubble (white fill, GOTHIC_18)
+ *   y 100..135 speech bubble (white fill, GOTHIC_18)
  *   y 148..199 red kani (17x13 dots @4px)
  *   y 170..203 shore: sand dither over the sea, solid sand from y188,
  *              speckled with Rajah / Brass / white grains
@@ -49,8 +49,8 @@
 #define COLON_GAP    21          /* top of 2nd square, relative */
 #define BUBBLE_L     8
 #define BUBBLE_R     192         /* exclusive */
-#define BUBBLE_T     104
-#define BUBBLE_B     134         /* exclusive */
+#define BUBBLE_T     100
+#define BUBBLE_B     130         /* exclusive */
 #define BUBBLE_TAIL  113
 #define BUBBLE_FONT  FONT_KEY_GOTHIC_18
 #define BUBBLE_TEXT_Y_ADJ (-1)
@@ -60,7 +60,7 @@
 #define KANI_MAX_X   96
 #define KANI_START_X 60
 #define KANI_STEP_PX 3
-#define HORIZON_Y    112         /* sky above, sea below (color only) */
+#define HORIZON_Y    131         /* sky above, sea below (color only) */
 #define WATER_Y0     170         /* bands start at y0, y1, y2, y3; end at the bar */
 #define WATER_Y1     176
 #define WATER_Y2     182
@@ -342,13 +342,16 @@ static bool shore_dot(int x, int y) {
 
 typedef struct { int16_t y; uint8_t c; } GradStop;
 
+/* the sea's middle stop sits 2/5 of the way from the horizon to the beach */
+#define SEA_MID_Y (HORIZON_Y + (WATER_Y3 - HORIZON_Y) * 2 / 5)
+
 /* Between two stops the row is a Bayer-dithered mix of their colors.
  * Two stops 1px apart make a hard edge (the horizon). */
 static const GradStop BACKDROP[] = {
     { BAR_H,         ARGB(1, 2, 3) },  /* PictonBlue: high sky */
     { HORIZON_Y - 1, ARGB(2, 3, 3) },  /* Celeste: hazy near the horizon */
     { HORIZON_Y,     ARGB(0, 1, 2) },  /* CobaltBlue: deep sea at the horizon */
-    { HORIZON_Y + 40, ARGB(0, 2, 3) }, /* VividCerulean */
+    { SEA_MID_Y,     ARGB(0, 2, 3) },  /* VividCerulean */
     { WATER_Y3,      ARGB(1, 3, 3) },  /* ElectricBlue: shallows */
 };
 #define N_STOPS ((int)(sizeof(BACKDROP) / sizeof(BACKDROP[0])))
@@ -398,7 +401,7 @@ static const uint16_t CLOUD[CLOUD_ROWS] = {
 typedef struct { int16_t x, y; uint8_t s; bool flip; } CloudPos;
 static const CloudPos CLOUDS[] = {
     {   4, 88, 2, false },   /* between the time and the bubble */
-    { 128, 92, 2, true  },
+    { 128, 87, 2, true  },
     {  86, 25, 1, false },   /* a small one up high, peeking behind the digits */
 };
 
