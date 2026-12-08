@@ -1,7 +1,8 @@
 /* Kani Watchface — phone-side data fetcher
  *
- * - Bubble text: latest post title from 子ガニ (カニ省 @kani.show) via the
- *   public Bluesky API — no auth, no server needed.
+ * - Bubble text: latest 子ガニ post title (カニ省 @kani.show) via the
+ *   public Bluesky API — no auth, no server needed. 与太話 announcements
+ *   share the account but are skipped (issue #11).
  * - Claude usage: JSON at USAGE_URL, expected shape:
  *     { "5h": 38, "week": 38, "fable": 38 }
  *   (values in percent, 0-100). Fetch failures leave the watch showing
@@ -10,7 +11,7 @@
 
 var KOGANI_FEED_URL =
   'https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed' +
-  '?actor=kani.show&limit=1&filter=posts_no_replies';
+  '?actor=kani.show&limit=10&filter=posts_no_replies';
 
 var USAGE_URL =
   'https://gist.githubusercontent.com/taea/a327dbf92943a64fa4efb6e46db98e1f/raw';
@@ -52,20 +53,34 @@ function stripEmoji(s) {
   return s.replace(EMOJI, '').replace(/\s+/g, ' ').replace(/^ | $/g, '');
 }
 
+/* "📝 カニの与太話" announcements are posted from the same account but
+ * aren't kogani's own words - the watch only shows 子ガニのつぶやき. */
+var YOTA_HEADER = 'カニの与太話';
+
+function postTitle(text) {
+  var lines = text.split('\n');
+  var first = stripEmoji(lines[0]);
+  /* bokete posts: "🦀 カニbokete" / blank / joke text.
+   * Show the joke instead of the header (issue #9). */
+  if (first === 'カニbokete' && lines.length >= 3) {
+    var joke = stripEmoji(lines[2]);
+    if (joke) return joke.slice(0, 40);
+  }
+  /* keep it short: 40 chars stays well under the watch-side buffer
+   * even if every char is multi-byte UTF-8 */
+  return first.slice(0, 40);
+}
+
 function koganiTitle(feedJson) {
   try {
-    var text = feedJson.feed[0].post.record.text || '';
-    var lines = text.split('\n');
-    var first = stripEmoji(lines[0]);
-    /* bokete posts: "🦀 カニbokete" / blank / joke text.
-     * Show the joke instead of the header (issue #9). */
-    if (first === 'カニbokete' && lines.length >= 3) {
-      var joke = stripEmoji(lines[2]);
-      if (joke) return joke.slice(0, 40);
+    var feed = feedJson.feed || [];
+    for (var i = 0; i < feed.length; i++) {
+      var text = feed[i].post.record.text || '';
+      if (stripEmoji(text.split('\n')[0]) === YOTA_HEADER) continue;
+      var title = postTitle(text);
+      if (title) return title;
     }
-    /* keep it short: 40 chars stays well under the watch-side buffer
-     * even if every char is multi-byte UTF-8 */
-    return first.slice(0, 40);
+    return null; /* only yota in the window: keep the last bubble */
   } catch (e) {
     return null;
   }
