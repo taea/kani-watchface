@@ -62,7 +62,7 @@ https://github.com/user-attachments/assets/1885a030-bb3f-4e84-aa19-3d3f40355991
 | 時刻 | DSEG7 24×38 黒 | DSEG7 32×53 ネイビー + 消灯セグメント「8」をうっすら（`GColorVividCerulean`） |
 | コロン | 黒 5×5 | ネイビー 7×7（数字と同じ色） |
 | ふきだし | 枠のみ / GOTHIC_14 | 白塗り + ネイビー枠 / GOTHIC_18 |
-| カニ | 黒 3px/dot | 赤 4px/dot。脚は一段暗い赤、目は黒、甲羅にハイライト |
+| カニ | 黒 3px/dot | 赤 4px/dot。脚は一段暗い赤、目は黒（Ↄ の切れ込みに白いハイライト）、甲羅にハイライト |
 | 水辺 | 黒ディザ | 手前の砂浜: 海の上に砂色（`GColorPastelYellow`）のディザ → y=188 からベタ塗り |
 | 電池 | 白 | 緑 / 40% 以下で黄 / 20% 以下で赤 |
 | Clawd | 白 | オレンジ（`GColorRajah`） |
