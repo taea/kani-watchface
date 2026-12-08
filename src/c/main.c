@@ -365,11 +365,12 @@ static void draw_water(GContext *ctx) {
 #ifdef PBL_COLOR
 /* Paint-by-region for the red kani (bitmap rows/cols as in assets.h):
  *   rows 0-4, cols 0-2 / 14-16  claws
- *   rows 1-4, cols 4-6 / 10-12  eye stalks (black pupil on top)
+ *   rows 1-3, cols 4-6 / 10-12  eyes (black, white in the notch), row 4 = red stalks
  *   rows 5-9                    shell, with a small glint
  *   rows 10-12                  legs, a shade darker */
 static GColor kani_color(int r, int c) {
-    if (r == 1 && (c == 5 || c == 11)) return GColorBlack;          /* pupils */
+    if (r >= 1 && r <= 3 && ((c >= 4 && c <= 6) || (c >= 10 && c <= 12)))
+        return GColorBlack;                                         /* eyes */
     if (r == 6 && c >= 5 && c <= 6) return GColorMelon;             /* glint */
     if (r == 7 && c == 4) return GColorMelon;
     if (r >= 10) return GColorDarkCandyAppleRed;                    /* legs */
@@ -410,6 +411,12 @@ static void draw_kani(GContext *ctx) {
     draw_kani_rows(ctx, head, 2, 0, s_kani_x, KANI_Y);
     /* body */
     draw_kani_rows(ctx, &KANI_BITMAP[2], KANI_ROWS - 3, 2, s_kani_x, KANI_Y + 2 * s);
+#ifdef PBL_COLOR
+    /* fill the open notch of each black eye with white (row 2, cols 4 / 10) */
+    graphics_context_set_fill_color(ctx, GColorWhite);
+    graphics_fill_rect(ctx, GRect(s_kani_x + 4 * s, KANI_Y + 2 * s, s, s), 0, GCornerNone);
+    graphics_fill_rect(ctx, GRect(s_kani_x + 10 * s, KANI_Y + 2 * s, s, s), 0, GCornerNone);
+#endif
     /* last leg row steps sideways one dot while walking */
     int foot_dx = mid_step ? s * s_kani_dir : 0;
     draw_kani_rows(ctx, &KANI_BITMAP[KANI_ROWS - 1], 1, KANI_ROWS - 1,
