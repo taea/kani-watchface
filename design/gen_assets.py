@@ -3,11 +3,12 @@
 from PIL import Image, ImageFont, ImageDraw
 import os, re
 
-OUT = '/Users/taea/projects/kani-watchface/src/c/assets.h'
-MICRO5 = '/Users/taea/projects/kani-watchface/design/Micro5-Regular.ttf'
-DSEG = '/Users/taea/projects/kani-watchface/resources/DSEG7Classic-Bold.ttf'
-PNG = '/Users/taea/projects/kani-watchface/design/design_2x.png'
-SVG = '/Users/taea/projects/kani-watchface/design/design_raw.svg'
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, 'src/c/assets.h')
+MICRO5 = os.path.join(ROOT, 'design/Micro5-Regular.ttf')
+DSEG = os.path.join(ROOT, 'resources/DSEG7Classic-Bold.ttf')
+PNG = os.path.join(ROOT, 'design/design_2x.png')
+SVG = os.path.join(ROOT, 'design/design_raw.svg')
 
 lines = []
 def emit(s=''):
@@ -111,6 +112,37 @@ emit(f'#define BIG_COLON_H {cc.height}')
 emit(f'#define BIG_COLON_YOFF {cb[1] - cell[1]}')
 rs = ', '.join(f'0x{r:02X}' for r in crows)
 emit(f'static const uint32_t BIG_COLON[BIG_COLON_H] = {{ {rs} }};')
+emit('')
+
+# ================= Large DSEG7 digits for emery (Pebble Time 2, 200x228) =========
+# Same recipe as above at font size 52 -> 32x53 (still fits one uint32 per row).
+# Only compiled on the big display so flint's binary stays as it was.
+LSIZE = 52
+lfont = ImageFont.truetype(DSEG, LSIZE)
+img8 = Image.new('L', (100, 100), 255)
+ImageDraw.Draw(img8).text((4, 4), '8', font=lfont, fill=0)
+lcell = img8.point(lambda p: 255 - p).getbbox()
+LW, LH = lcell[2] - lcell[0], lcell[3] - lcell[1]
+assert LW <= 32, LW
+emit('#if defined(PBL_DISPLAY_WIDTH) && PBL_DISPLAY_WIDTH >= 200')
+emit(f'/* Large DSEG7-Bold digits rasterized at font size {LSIZE}: {LW}x{LH}. MSB = leftmost. */')
+emit(f'#define LARGE_DIGIT_W {LW}')
+emit(f'#define LARGE_DIGIT_H {LH}')
+emit('static const uint32_t LARGE_DIGITS[10][%d] = {' % LH)
+for ch in '0123456789':
+    img = Image.new('L', (100, 100), 255)
+    ImageDraw.Draw(img).text((4, 4), ch, font=lfont, fill=0)
+    c = img.crop(lcell)
+    rows = []
+    for y in range(LH):
+        v = 0
+        for x in range(LW):
+            v = (v << 1) | (1 if c.getpixel((x, y)) < 128 else 0)
+        rows.append(v)
+    rs = ', '.join(f'0x{r:08X}' for r in rows)
+    emit(f'    /* {ch} */ {{ {rs} }},')
+emit('};')
+emit('#endif')
 emit('')
 
 # ================= Mini DSEG7 digits (size 10 -> ~8x11) =================
