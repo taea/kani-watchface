@@ -1,9 +1,11 @@
 # Kani Watchface 🦀
 
-taea デザインの Pebble 2 Duo 用ウォッチフェイス。
+taea デザインの Pebble 2 Duo 用ウォッチフェイス。Pebble Time 2 ではカラー版（赤いカニ🦀）になる。
 水辺のカニが毎分チョキチョキ横歩きしながら、子ガニ（[カニ省 @kani.show](https://bsky.app/profile/kani.show)）の最新のつぶやきと Claude Code の使用量を教えてくれる。
 
-![screenshot](screenshot_v20.png)
+| Pebble 2 Duo（flint, 白黒） | Pebble Time 2（emery, カラー） |
+|---|---|
+| ![screenshot](screenshot_v20.png) | ![screenshot emery](screenshot_emery.png) |
 
 
 https://github.com/user-attachments/assets/1885a030-bb3f-4e84-aa19-3d3f40355991
@@ -49,6 +51,25 @@ https://github.com/user-attachments/assets/1885a030-bb3f-4e84-aa19-3d3f40355991
 - カニ: x=26〜64 をパトロール（毎分 4 歩 × 2px、端で折り返し）
 - 下バー: Clawd 20×14 @ (7,152)、使用量 3 値は中心 x=52/88/124、間に 2×2 ドット
 
+## Pebble Time 2 カラー版（emery, 200×228 / 64 色, issue #12）
+
+同じ `main.c` で両対応。レイアウト定数は `PBL_DISPLAY_WIDTH` で、色は `PBL_IF_COLOR_ELSE()` / `#ifdef PBL_COLOR` で分岐している（flint は旧版とピクセル単位で同一）。
+
+| 場所 | flint（白黒） | emery（カラー） |
+|---|---|---|
+| 背景 | 白 | 砂浜（`GColorPastelYellow`） |
+| 上下バー | 黒 18px | ネイビー（`GColorOxfordBlue`）24px |
+| 時刻 | DSEG7 24×38 黒 | DSEG7 32×53 ネイビー + 消灯セグメント「8」をうっすら（`GColorIcterine`） |
+| コロン | 黒 5×5 | 赤 7×7（カニとお揃い） |
+| ふきだし | 枠のみ / GOTHIC_14 | 白塗り + ネイビー枠 / GOTHIC_18 |
+| カニ | 黒 3px/dot | 赤 4px/dot。脚は一段暗い赤、目は黒、甲羅にハイライト |
+| 水辺 | 黒ディザ | 青ディザ（`PictonBlue` → `VividCerulean`） |
+| 電池 | 白 | 緑 / 40% 以下で黄 / 20% 以下で赤 |
+| Clawd | 白 | オレンジ（`GColorRajah`） |
+| 使用量 | 白 | 50% 以上で黄、80% 以上で赤みピンク |
+
+emery のレイアウト（200×228）: 上バー y=0..23 / 時刻 y=33..85（桁 x = 15, 57, 110, 152、コロン x=96）/ ふきだし y=96..131 / カニ y=148..199（x=36〜96 をパトロール、1 歩 3px）/ 水辺 y=172..203 / 下バー y=204..227
+
 ## フォント
 
 すべてビルド時に `design/gen_assets.py` が TTF からビットマップ化して `src/c/assets.h` に焼き込む（実行時のフォントリソース無し）。
@@ -56,7 +77,7 @@ https://github.com/user-attachments/assets/1885a030-bb3f-4e84-aa19-3d3f40355991
 | 用途 | フォント | 実装 |
 |---|---|---|
 | 日付・電池%・使用量 | [Micro 5](https://fonts.google.com/specimen/Micro+5)（OFL） | ネイティブ 5px グリッドで焼き、1x（豆）/ 2x（バー）で描画 |
-| 時刻 | DSEG7 Classic Bold | サイズ 38 → 24×38px のビットマップ 10 桁 + コロン |
+| 時刻 | DSEG7 Classic Bold | サイズ 38 → 24×38px（flint）/ サイズ 52 → 32×53px（emery）のビットマップ 10 桁 |
 | ふきだし（日本語） | システム GOTHIC_14 | 実機の日本語パックでかな漢字表示。省略は TrailingEllipsis |
 
 - 生成コマンド: `uv run --with pillow python design/gen_assets.py`
@@ -107,6 +128,7 @@ uv run --with pillow python design/gen_assets.py
 pebble build
 pebble install --emulator flint
 pebble screenshot --emulator flint
+pebble install --emulator emery    # Pebble Time 2 カラー版
 
 # 実機（Pebble アプリの Developer Connection を ON にして）
 pebble install --phone <スマホのIP>
@@ -139,7 +161,7 @@ scripts/com.kani.usage-push.plist  launchd 定義
 - [ ] KoR 当日版（スケジュール連動）
 - [ ] おもち版 Watch Face
 - [ ] ちくわ版 Watch Face
-- [ ] Pebble Time 2（emery, 200×228, 64-color）カラー対応
+- [x] Pebble Time 2（emery, 200×228, 64-color）カラー対応（issue #12）
 
 ---
 
