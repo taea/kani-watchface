@@ -16,10 +16,10 @@
  * emery (Pebble Time 2, 200x228, 64 colors) — same layout, scaled up,
  *   sky -> sea dither gradient behind, a speckled sandy beach in front:
  *   y   0..23  top bar (navy)
- *   y  24..111 sky: PictonBlue -> Celeste (Bayer 4x4 dither)
+ *   y  24..111 sky: PictonBlue -> Celeste (Bayer 4x4 dither), a few clouds
  *   y 112..187 sea: Cobalt at the horizon -> VividCerulean -> ElectricBlue
- *   y  33..85  DSEG7-Bold time bitmaps, 32x53 (navy, faint "8" ghosts)
- *   y 100..135 speech bubble (white fill, GOTHIC_18)
+ *   y  33..85  DSEG7-Bold time bitmaps, 32x53 (navy)
+ *   y 104..139 speech bubble (white fill, GOTHIC_18)
  *   y 148..199 red kani (17x13 dots @4px)
  *   y 170..203 shore: sand dither over the sea, solid sand from y188,
  *              speckled with Rajah / Brass / white grains
@@ -49,8 +49,8 @@
 #define COLON_GAP    21          /* top of 2nd square, relative */
 #define BUBBLE_L     8
 #define BUBBLE_R     192         /* exclusive */
-#define BUBBLE_T     100
-#define BUBBLE_B     130         /* exclusive */
+#define BUBBLE_T     104
+#define BUBBLE_B     134         /* exclusive */
 #define BUBBLE_TAIL  113
 #define BUBBLE_FONT  FONT_KEY_GOTHIC_18
 #define BUBBLE_TEXT_Y_ADJ (-1)
@@ -130,7 +130,6 @@
 #define C_BAR_FG      GColorWhite
 #define C_INK         PBL_IF_COLOR_ELSE(GColorOxfordBlue, GColorBlack)    /* digits, bubble frame */
 #define C_BUBBLE_FILL GColorWhite
-#define C_GHOST       GColorVividCerulean /* unlit 7-seg segments (color only) */
 
 static Window *s_main_window;
 static Layer *s_bg_layer;
@@ -275,16 +274,6 @@ static void draw_top_bar(GContext *ctx) {
 static void draw_time(GContext *ctx) {
     const int16_t Y = TIME_Y;
     const int16_t dx = TIME_DX;
-#ifdef PBL_COLOR
-    /* unlit segments, like a real 7-seg LCD */
-    graphics_context_set_fill_color(ctx, C_GHOST);
-    if (s_hour >= 10) {
-        big_digit_draw(ctx, DIGIT_X0, Y, 8);
-    }
-    big_digit_draw(ctx, DIGIT_X1 + dx, Y, 8);
-    big_digit_draw(ctx, DIGIT_X2 + dx, Y, 8);
-    big_digit_draw(ctx, DIGIT_X3 + dx, Y, 8);
-#endif
     graphics_context_set_fill_color(ctx, C_INK);
     if (s_hour >= 10) {
         big_digit_draw(ctx, DIGIT_X0, Y, s_hour / 10);
@@ -391,6 +380,47 @@ static uint8_t sand_pixel(int x, int y) {
     return C8_SAND;
 }
 
+/* Pixel clouds (16 cols, bit 15 = leftmost), drawn at 2x.
+ * '#' = white body, the last row is a pale-blue shadow underneath. */
+#define CLOUD_W    16
+#define CLOUD_ROWS 6
+static const uint16_t CLOUD[CLOUD_ROWS] = {
+    0x0780,  /* .....####....... */
+    0x1FE0,  /* ...########..... */
+    0x3FF6,  /* ..##########.##. */
+    0x7FFE,  /* .##############. */
+    0xFFFF,  /* ################ */
+    0x7FFE,  /* .##############.  (shadow) */
+};
+#define C8_CLOUD        ARGB(3, 3, 3)
+#define C8_CLOUD_SHADOW ARGB(2, 2, 3)  /* BabyBlueEyes */
+
+typedef struct { int16_t x, y; uint8_t s; bool flip; } CloudPos;
+static const CloudPos CLOUDS[] = {
+    {   4, 88, 2, false },   /* between the time and the bubble */
+    { 128, 92, 2, true  },
+    {  86, 25, 1, false },   /* a small one up high, peeking behind the digits */
+};
+
+static void draw_cloud(GBitmap *fb, const CloudPos *cp) {
+    for (int r = 0; r < CLOUD_ROWS; r++) {
+        uint8_t c = (r == CLOUD_ROWS - 1) ? C8_CLOUD_SHADOW : C8_CLOUD;
+        for (int dy = 0; dy < cp->s; dy++) {
+            int y = cp->y + r * cp->s + dy;
+            if (y < BAR_H || y >= HORIZON_Y) continue;
+            GBitmapDataRowInfo row = gbitmap_get_data_row_info(fb, y);
+            for (int col = 0; col < CLOUD_W; col++) {
+                int bit = cp->flip ? col : (CLOUD_W - 1 - col);
+                if (!((CLOUD[r] >> bit) & 1)) continue;
+                for (int dx = 0; dx < cp->s; dx++) {
+                    int x = cp->x + col * cp->s + dx;
+                    if (x >= row.min_x && x <= row.max_x) row.data[x] = c;
+                }
+            }
+        }
+    }
+}
+
 static void draw_backdrop(GContext *ctx) {
     GBitmap *fb = graphics_capture_frame_buffer(ctx);
     if (!fb) return;
@@ -409,6 +439,9 @@ static void draw_backdrop(GContext *ctx) {
             }
             row.data[x] = c;
         }
+    }
+    for (unsigned i = 0; i < sizeof(CLOUDS) / sizeof(CLOUDS[0]); i++) {
+        draw_cloud(fb, &CLOUDS[i]);
     }
     graphics_release_frame_buffer(ctx, fb);
 }
