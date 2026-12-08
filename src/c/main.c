@@ -19,7 +19,7 @@
  *   y  24..111 sky: PictonBlue -> Celeste (Bayer 4x4 dither)
  *   y 112..187 sea: Cobalt at the horizon -> VividCerulean -> ElectricBlue
  *   y  33..85  DSEG7-Bold time bitmaps, 32x53 (navy, faint "8" ghosts)
- *   y  96..131 speech bubble (white fill, GOTHIC_18)
+ *   y 100..135 speech bubble (white fill, GOTHIC_18)
  *   y 148..199 red kani (17x13 dots @4px)
  *   y 170..203 shore: sand dither over the sea, solid sand from y188,
  *              speckled with Rajah / Brass / white grains
@@ -49,8 +49,8 @@
 #define COLON_GAP    21          /* top of 2nd square, relative */
 #define BUBBLE_L     8
 #define BUBBLE_R     192         /* exclusive */
-#define BUBBLE_T     96
-#define BUBBLE_B     126         /* exclusive */
+#define BUBBLE_T     100
+#define BUBBLE_B     130         /* exclusive */
 #define BUBBLE_TAIL  113
 #define BUBBLE_FONT  FONT_KEY_GOTHIC_18
 #define BUBBLE_TEXT_Y_ADJ (-1)
