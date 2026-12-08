@@ -16,8 +16,8 @@
  * emery (Pebble Time 2, 200x228, 64 colors) — same layout, scaled up,
  *   sky -> sea dither gradient behind, a speckled sandy beach in front:
  *   y   0..23  top bar (navy)
- *   y  24..130 sky: PictonBlue -> Celeste (Bayer 4x4 dither), a few clouds
- *   y 131..187 sea: Cobalt at the horizon -> VividCerulean -> ElectricBlue
+ *   y  24..136 sky: PictonBlue -> Celeste (Bayer 4x4 dither), a few clouds
+ *   y 137..187 sea: Cobalt at the horizon -> VividCerulean -> ElectricBlue
  *   y  33..85  DSEG7-Bold time bitmaps, 32x53 (navy)
  *   y 100..135 speech bubble (white fill, GOTHIC_18)
  *   y 148..199 red kani (17x13 dots @4px)
@@ -60,7 +60,7 @@
 #define KANI_MAX_X   96
 #define KANI_START_X 60
 #define KANI_STEP_PX 3
-#define HORIZON_Y    131         /* sky above, sea below (color only) */
+#define HORIZON_Y    137         /* sky above, sea below (color only) */
 #define WATER_Y0     170         /* bands start at y0, y1, y2, y3; end at the bar */
 #define WATER_Y1     176
 #define WATER_Y2     182
@@ -400,9 +400,9 @@ static const uint16_t CLOUD[CLOUD_ROWS] = {
 
 typedef struct { int16_t x, y; uint8_t s; bool flip; } CloudPos;
 static const CloudPos CLOUDS[] = {
-    {   4, 88, 2, false },   /* between the time and the bubble */
-    { 128, 87, 2, true  },
-    {  86, 25, 1, false },   /* a small one up high, peeking behind the digits */
+    {   0, 76, 3, false },   /* big one low-left, tucked under the time */
+    { 140, 82, 3, true  },   /* big one low-right, nudging the last digit */
+    {  66, 25, 2, false },   /* smaller one up high, behind the digits */
 };
 
 static void draw_cloud(GBitmap *fb, const CloudPos *cp) {
