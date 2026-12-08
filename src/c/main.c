@@ -13,12 +13,13 @@
  *   y 129..149 waterside dither
  *   y 150..167 bottom bar (black): Clawd icon + Claude usage (white)
  *
- * emery (Pebble Time 2, 200x228, 64 colors) — same layout, scaled up:
+ * emery (Pebble Time 2, 200x228, 64 colors) — same layout, scaled up,
+ *   sea-blue background with a sandy beach in front:
  *   y   0..23  top bar (navy)
  *   y  33..85  DSEG7-Bold time bitmaps, 32x53 (navy, faint "8" ghosts)
  *   y  96..131 speech bubble (white fill, GOTHIC_18)
  *   y 148..199 red kani (17x13 dots @4px)
- *   y 172..203 waterside: blue dither over the sand
+ *   y 170..203 shore: sand dither over the sea, solid sand from y188
  *   y 204..227 bottom bar (navy): orange Clawd + usage (tinted by level)
  * ==================================================================== */
 
@@ -56,10 +57,10 @@
 #define KANI_MAX_X   96
 #define KANI_START_X 60
 #define KANI_STEP_PX 3
-#define WATER_Y0     172         /* bands start at y0, y1, y2, y3; end at the bar */
-#define WATER_Y1     179
-#define WATER_Y2     187
-#define WATER_Y3     195
+#define WATER_Y0     170         /* bands start at y0, y1, y2, y3; end at the bar */
+#define WATER_Y1     176
+#define WATER_Y2     182
+#define WATER_Y3     188         /* solid sand from here */
 #define BOTTOM_Y     204
 #define CLAWD_X      10
 #define CLAWD_Y      (BOTTOM_Y + 5)
@@ -119,12 +120,13 @@
 #endif
 
 /* ---- palette: B/W keeps the original black & white ---- */
-#define C_BG          PBL_IF_COLOR_ELSE(GColorPastelYellow, GColorWhite)  /* sand */
+#define C_BG          PBL_IF_COLOR_ELSE(GColorPictonBlue, GColorWhite)    /* sea */
 #define C_BAR         PBL_IF_COLOR_ELSE(GColorOxfordBlue, GColorBlack)
 #define C_BAR_FG      GColorWhite
 #define C_INK         PBL_IF_COLOR_ELSE(GColorOxfordBlue, GColorBlack)    /* digits, bubble frame */
 #define C_BUBBLE_FILL GColorWhite
-#define C_GHOST       GColorIcterine   /* unlit 7-seg segments (color only) */
+#define C_GHOST       GColorVividCerulean /* unlit 7-seg segments (color only) */
+#define C_SAND        GColorPastelYellow /* the beach in front (color only) */
 
 static Window *s_main_window;
 static Layer *s_bg_layer;
@@ -292,7 +294,7 @@ static void draw_time(GContext *ctx) {
  * dozen pixels */
 static void colon_draw(Layer *layer, GContext *ctx) {
     if (!s_colon_on) return;
-    graphics_context_set_fill_color(ctx, PBL_IF_COLOR_ELSE(GColorRed, C_INK));
+    graphics_context_set_fill_color(ctx, C_INK);
     graphics_fill_rect(ctx, GRect(0, 0, COLON_SQ, COLON_SQ), 0, GCornerNone);
     graphics_fill_rect(ctx, GRect(0, COLON_GAP, COLON_SQ, COLON_SQ), 0, GCornerNone);
 }
@@ -330,20 +332,18 @@ static void draw_bubble(GContext *ctx) {
 }
 
 /* Waterside gradient: dither bands fading up from the bottom bar.
- * B/W: black dots on white. Color: blue dots on the sand, deepening to a
- * solid blue band before the navy bar. */
+ * B/W: black dots on white. Color: the sea (background) gives way to the
+ * sandy beach in front — sand dots thickening into solid sand. */
 static void draw_water(GContext *ctx) {
 #ifdef PBL_COLOR
-    graphics_context_set_fill_color(ctx, GColorPictonBlue);
+    graphics_context_set_fill_color(ctx, C_SAND);
     graphics_fill_rect(ctx, GRect(0, WATER_Y3, SCR_W, BOTTOM_Y - WATER_Y3), 0, GCornerNone);
-#endif
-    for (int y = WATER_Y0; y < BOTTOM_Y; y++) {
-#ifdef PBL_COLOR
-        graphics_context_set_fill_color(ctx,
-            (y >= WATER_Y2) ? GColorVividCerulean : GColorPictonBlue);
+    const int y_end = WATER_Y3;
 #else
-        graphics_context_set_fill_color(ctx, GColorBlack);
+    graphics_context_set_fill_color(ctx, GColorBlack);
+    const int y_end = BOTTOM_Y;
 #endif
+    for (int y = WATER_Y0; y < y_end; y++) {
         for (int x = 0; x < SCR_W; x++) {
             bool on;
             if (y >= WATER_Y3) {
