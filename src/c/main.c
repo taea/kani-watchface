@@ -402,7 +402,7 @@ typedef struct { int16_t x, y; uint8_t s; bool flip; } CloudPos;
 static const CloudPos CLOUDS[] = {
     {   0, 76, 3, false },   /* big one low-left, tucked under the time */
     { 140, 82, 3, true  },   /* big one low-right, nudging the last digit */
-    {  66, 25, 2, false },   /* smaller one up high, behind the digits */
+    {  66, 34, 2, false },   /* smaller one up high, behind the digits */
 };
 
 static void draw_cloud(GBitmap *fb, const CloudPos *cp) {
